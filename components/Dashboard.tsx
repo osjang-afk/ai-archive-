@@ -11,8 +11,8 @@ import ThemeToggle from "./ThemeToggle";
 const BUCKET = "attachments";
 const MAX_FILE = 50 * 1024 * 1024;
 const SITE = "부서별 AI 자동화 모음";
-// 첫 화면(부서별 자동화)과 별도 페이지(전체 대시보드)
-const PAGES = { depts: { href: "/", label: "부서별 자동화" }, dashboard: { href: "/dashboard", label: "전체 대시보드" } } as const;
+// 첫 화면은 전체 대시보드, 부서별 화면은 /depts
+const PAGES = { dashboard: { href: "/", label: "전체 대시보드" }, depts: { href: "/depts", label: "부서별 자동화" } } as const;
 type Page = keyof typeof PAGES;
 // 등록 화면에서 눌러서 고르는 자주 쓰는 자동화 도구 (목록에 없으면 직접 입력)
 const TOOL_PRESETS = [
@@ -38,7 +38,7 @@ const hashTeam = () => {
   if (!h.startsWith("#t=")) return "";
   try { return decodeURIComponent(h.slice(3)); } catch { return ""; }
 };
-const teamHref = (t: string) => (t ? "/#t=" + encodeURIComponent(t) : "/");
+const teamHref = (t: string) => "/depts" + (t ? "#t=" + encodeURIComponent(t) : "");
 // 로그인 없이 등록한 자동화의 수정 열쇠를 이 브라우저에 보관합니다. { 자동화id: 열쇠 }
 const KEYS = "aiArchive.keys";
 const keysSnapshot = () => {
@@ -104,10 +104,10 @@ export default function Dashboard({ page, items, teamList, me, signedIn, isAdmin
     () => [...teamList, ...teamRows.map(([t]) => t).filter((t) => !teamList.includes(t)).sort(ko)],
     [teamList, teamRows],
   );
-  // 첫 화면에서만 부서를 고릅니다. 없는 부서 이름이면 전체로.
+  // 부서별 화면에서만 부서를 고릅니다. 없는 부서 이름이면 전체로.
   const team = page === "depts" && teamsAZ.includes(hashed) ? hashed : "";
 
-  // 부서 고르기: 첫 화면에서는 주소만 바꾸고, 대시보드에서는 첫 화면으로 이동
+  // 부서 고르기: 부서별 화면에서는 주소만 바꾸고, 대시보드에서는 부서별 화면으로 이동
   const pickTeam = (t: string) => {
     setLnbOpen(false);
     if (page !== "depts") return router.push(teamHref(t));
@@ -165,12 +165,26 @@ export default function Dashboard({ page, items, teamList, me, signedIn, isAdmin
     refresh();
   }
   const scopeName = team || "전체";
+  // 제목 아래 부서 버튼 줄(대시보드에서는 누르면 부서별 화면으로 이동)
+  const onDepts = page === "depts";
+  const tabs = (
+    <nav className="dtabs" aria-label="부서 선택">
+      <button className={"dtab" + (onDepts && !team ? " on" : "")} aria-pressed={onDepts && !team} onClick={() => pickTeam("")}>
+        전체<span className="dn">{items.length}</span>
+      </button>
+      {teamsAZ.map((t) => (
+        <button key={t} className={"dtab" + (team === t ? " on" : "") + (counts[t] ? "" : " zero")} aria-pressed={team === t} onClick={() => pickTeam(t)}>
+          {t}<span className="dn">{counts[t] ?? 0}</span>
+        </button>
+      ))}
+    </nav>
+  );
 
   return (
     <div className={lnbOpen ? "drawerOpen" : ""}>
       <header className="gnb">
         <button className="burger" onClick={() => setLnbOpen((v) => !v)} aria-label="왼쪽 메뉴 열기">☰ 메뉴</button>
-        <Link className="home" href="/" onClick={(e) => { if (page === "depts") { e.preventDefault(); pickTeam(""); } }} aria-label="첫 화면">
+        <Link className="home" href="/" onClick={() => setLnbOpen(false)} aria-label="첫 화면(전체 대시보드)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V20h14V9.5" /></svg>
           <span className="hl">아이센스</span>
         </Link>
@@ -226,27 +240,18 @@ export default function Dashboard({ page, items, teamList, me, signedIn, isAdmin
             {team && (<><span aria-hidden="true">›</span><span>{team}</span></>)}
           </div>
           <div className="ptitle">
-            <h1>{page === "depts" ? SITE : PAGES[page].label}</h1>
+            <h1>{page === "dashboard" ? SITE : PAGES[page].label}</h1>
             <span className="muted">
-              {page === "depts"
-                ? "각 부서가 AI로 자동화한 업무를 한곳에 모아 두고 찾아봅니다. 부서를 눌러 보세요."
-                : "전 부서의 등록 현황을 한눈에 봅니다. 부서를 누르면 그 부서 자동화로 이동합니다."}
+              {page === "dashboard"
+                ? "각 부서가 AI로 자동화한 업무를 한곳에 모아 봅니다. 부서를 누르면 그 부서 자동화로 이동합니다."
+                : "부서를 눌러 그 부서의 자동화를 봅니다."}
             </span>
           </div>
           {loadError && <div className="wnote warn">{loadError}</div>}
 
           {page === "depts" ? (
             <div className="stack">
-              <nav className="dtabs" aria-label="부서 선택">
-                <button className={"dtab" + (team ? "" : " on")} aria-pressed={!team} onClick={() => pickTeam("")}>
-                  전체<span className="dn">{items.length}</span>
-                </button>
-                {teamsAZ.map((t) => (
-                  <button key={t} className={"dtab" + (team === t ? " on" : "") + (counts[t] ? "" : " zero")} aria-pressed={team === t} onClick={() => pickTeam(t)}>
-                    {t}<span className="dn">{counts[t] ?? 0}</span>
-                  </button>
-                ))}
-              </nav>
+              {tabs}
               <div className="tiles">
                 <Tile n={scoped.length} unit="건" l={`${scopeName} 자동화`} s={team ? `전체 ${items.length}건 중` : `부서 ${teamsAZ.length}곳`} />
                 <Tile n={scopedMonth} unit="건" l={`${now.getMonth() + 1}월 등록`} s="이번 달 1일부터" />
@@ -277,6 +282,7 @@ export default function Dashboard({ page, items, teamList, me, signedIn, isAdmin
             </div>
           ) : (
             <div className="stack">
+              {tabs}
               <div className="tiles">
                 <Tile n={items.length} unit="건" l="전체 자동화" s={`부서 ${teamsAZ.length}곳`} />
                 <Tile n={thisMonth} unit="건" l={`${now.getMonth() + 1}월 등록`} s="이번 달 1일부터" />
@@ -292,7 +298,7 @@ export default function Dashboard({ page, items, teamList, me, signedIn, isAdmin
                 items={items.slice(0, 8)}
                 total={items.length}
                 onOpen={setOpenId}
-                right={<Link className="btn ghost sm" href="/">전체 보기</Link>}
+                right={<Link className="btn ghost sm" href="/depts">전체 보기</Link>}
               />
             </div>
           )}
@@ -329,7 +335,7 @@ export default function Dashboard({ page, items, teamList, me, signedIn, isAdmin
   );
 }
 
-// 전체 대시보드 전용: 부서별 현황표. 부서 이름이나 숫자를 누르면 첫 화면의 그 부서로 이동합니다.
+// 전체 대시보드 전용: 부서별 현황표. 부서 이름이나 숫자를 누르면 부서별 화면의 그 부서로 이동합니다.
 function DeptTable({
   teams, items, monthStart, onTeam,
 }: {

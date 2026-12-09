@@ -5,9 +5,9 @@ import Dashboard from "@/components/Dashboard";
 import NotConfigured from "@/components/NotConfigured";
 import { loadArchive } from "@/lib/load";
 
-// 첫 화면: 부서 버튼으로 부서별 자동화를 골라 봅니다.
+// 첫 화면: 전체 대시보드(부서 버튼, 지표, 부서별 현황표, 12주 추이, 최근 등록)
 export default async function Home() {
   const data = await loadArchive();
   if (!data) return <NotConfigured />;
-  return <Dashboard page="depts" {...data} />;
+  return <Dashboard page="dashboard" {...data} />;
 }
