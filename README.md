@@ -1,36 +1,69 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 팀별 AI 산출물 보관함
 
-## Getting Started
+각 팀이 AI로 만든 산출물과 아티팩트를 등록하고, 팀·카테고리·검색어로 찾아보는 사내 웹사이트입니다.
 
-First, run the development server:
+- **화면**: 현황 지표(전체·이번 달·팀 수·카테고리 수), 팀별 등록 막대, 최근 12주 추이, 검색·필터·정렬이 되는 목록
+- **등록 항목**: 제목·팀·카테고리(필수), 링크·설명·태그·등록자 이름·파일 첨부(50MB까지)
+- **카테고리**: `AI산출물`, `아티팩트`로 시작하고 화면에서 바로 추가할 수 있습니다. 쓰는 항목이 없는 카테고리는 관리자만 지울 수 있습니다.
+- **로그인**: 회사 이메일로 받은 링크를 눌러 들어옵니다(비밀번호 없음). 허용한 도메인의 계정만 데이터를 볼 수 있습니다.
+- **권한**: 수정·삭제는 등록한 본인 또는 관리자만 할 수 있습니다.
+
+기술 구성: Next.js 16(App Router), Supabase(Postgres·Auth·Storage), Vercel 배포.
+
+---
+
+## 1. Supabase 준비 (약 10분)
+
+1. https://supabase.com 에서 새 프로젝트를 만듭니다. 지역은 **Northeast Asia (Seoul)** 을 권장합니다.
+2. **SQL Editor** 에서 `supabase/schema.sql` 내용을 통째로 붙여 넣고 실행합니다.
+3. 같은 곳에서 회사 도메인과 관리자를 등록합니다. 값은 실제 값으로 바꾸세요.
+   ```sql
+   insert into public.allowed_domains (domain) values ('회사도메인.com');
+   insert into public.admins (email) values ('관리자@회사도메인.com');
+   ```
+4. **Authentication → URL Configuration**
+   - Site URL: 배포된 주소 (예: `https://ai-archive.vercel.app`)
+   - Redirect URLs: `https://배포주소/auth/callback`, `http://localhost:3000/auth/callback`
+5. **Authentication → Emails → SMTP Settings**: 회사 메일 서버(SMTP)를 연결하세요.
+   Supabase 기본 메일 발송은 시간당 몇 통으로 제한되어 여러 명이 쓰기 어렵습니다.
+6. **Project Settings → API** 에서 `Project URL` 과 `anon`(또는 publishable) 키를 복사해 둡니다.
+
+## 2. Vercel 배포 (약 5분)
+
+1. 이 폴더를 GitHub 저장소에 올립니다.
+2. Vercel 에서 **Add New → Project** 로 저장소를 가져옵니다. 이 폴더가 저장소 하위에 있으면 **Root Directory** 를 `web` 으로 지정합니다.
+3. **Environment Variables** 에 다음 3개를 넣고 배포합니다.
+
+   | 이름 | 값 |
+   |---|---|
+   | `NEXT_PUBLIC_SUPABASE_URL` | Supabase Project URL |
+   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon(publishable) 키 |
+   | `NEXT_PUBLIC_ALLOWED_EMAIL_DOMAINS` | 회사 도메인 (쉼표로 여러 개) |
+
+4. 배포 주소를 1-4 단계의 Site URL·Redirect URLs 에 넣었는지 확인합니다.
+
+## 3. 내 컴퓨터에서 실행
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env.local   # 값 채우기
+npm install
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## 파일 구성
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| 경로 | 내용 |
+|---|---|
+| `app/page.tsx` | 대시보드(서버에서 데이터 조회) |
+| `components/Dashboard.tsx` | 지표·차트·목록·등록 창 |
+| `components/TrendChart.tsx` | 12주 추이 차트 |
+| `app/login`, `components/LoginForm.tsx` | 이메일 링크 로그인 |
+| `app/auth/callback`, `app/auth/signout` | 로그인 완료·로그아웃 |
+| `proxy.ts` | 로그인하지 않은 방문자를 로그인 화면으로 보냄 |
+| `supabase/schema.sql` | 표·권한(RLS)·첨부 파일 저장소 설정 |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## 보안 메모
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- 데이터 접근은 DB 권한(RLS)이 막습니다. 허용 도메인이 아닌 계정은 로그인하더라도 아무 데이터도 볼 수 없습니다.
+- 첨부 파일은 비공개 저장소에 두고, 열 때마다 60초짜리 임시 링크를 만듭니다.
+- 다른 도메인의 가입 자체를 막으려면 Supabase **Auth Hooks → Before User Created** 에서 도메인 검사를 추가하세요.
