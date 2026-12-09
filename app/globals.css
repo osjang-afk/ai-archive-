@@ -196,6 +196,41 @@ textarea{resize:vertical;min-height:90px;line-height:1.6}
 .sent{display:grid;gap:12px;margin-top:18px;line-height:1.6}
 .notice{max-width:640px;margin:12vh auto;padding:0 20px;display:grid;gap:12px}
 
+/* 썸네일 카드 (유튜브처럼 이미지 + 아래 설명) */
+.cards{display:grid;gap:18px 16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,232px),1fr));margin-top:14px}
+.card{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:9px;cursor:pointer;border-radius:10px;min-width:0}
+.card:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.cover{position:relative;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:var(--surface2);border:1px solid var(--line)}
+.cover.img img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .2s ease}
+.card:hover .cover img{transform:scale(1.03)}
+.cover .play{position:absolute;inset:auto auto 8px 8px;background:rgba(0,0,0,.72);color:#fff;font-size:11px;border-radius:5px;padding:2px 7px}
+.cover.gen{--c:#2F4FA8;border:0;color:#fff;display:flex;flex-direction:column;justify-content:space-between;padding:11px 13px 10px;
+  background:radial-gradient(120% 90% at 100% 0%,rgba(255,255,255,.18),transparent 55%),
+    linear-gradient(135deg,var(--c),color-mix(in srgb,var(--c) 62%,#000))}
+.cover.gen::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background-image:radial-gradient(rgba(255,255,255,.12) 1px,transparent 1px);background-size:12px 12px;mask-image:linear-gradient(200deg,#000,transparent 70%)}
+.card:hover .cover.gen{filter:brightness(1.07)}
+.cv-tool{align-self:flex-start;font-size:11px;font-weight:700;letter-spacing:.02em;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:1px 9px;position:relative;z-index:1}
+.cv-title{font-size:clamp(16px,1.5vw,19px);font-weight:700;line-height:1.3;letter-spacing:-.01em;word-break:keep-all;overflow-wrap:anywhere;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-shadow:0 1px 2px rgba(0,0,0,.25);position:relative;z-index:1}
+.cv-foot{display:flex;justify-content:space-between;gap:8px;font-size:11px;opacity:.88;position:relative;z-index:1}
+.cv-foot span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cd-b{display:flex;flex-direction:column;gap:4px;padding:0 2px;min-width:0}
+.cd-t{font-weight:700;color:var(--ink);font-size:14.5px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:keep-all;overflow-wrap:anywhere}
+.cd-t .nb{margin-left:5px;vertical-align:1px}
+.card:hover .cd-t{color:var(--accent)}
+.cd-d{font-size:13px;color:var(--fg);opacity:.85;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:keep-all;overflow-wrap:anywhere}
+.cd-m{display:flex;flex-wrap:wrap;gap:2px 0;font-size:12px;color:var(--muted)}
+.cd-m span+span::before{content:"·";margin:0 6px;opacity:.6}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:none;padding:6px 11px;font-size:12.5px;font-weight:600;cursor:pointer;color:var(--muted)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--surface2);color:var(--ink)}
+.dw-cover .cover{border-radius:10px}
+.thumbPick{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.thumbPrev{width:160px;aspect-ratio:16/9;border-radius:8px;overflow:hidden;border:1px dashed var(--line);display:grid;place-items:center;background:var(--surface2);flex:none}
+.thumbPrev img{width:100%;height:100%;object-fit:cover;display:block}
+.thumbAct{display:flex;flex-direction:column;gap:6px;align-items:flex-start;min-width:0}
 @media (max-width:860px){
   .burger{display:inline-flex}
   .me,.home .hl{display:none}
@@ -208,6 +243,7 @@ textarea{resize:vertical;min-height:90px;line-height:1.6}
 @media (max-width:600px){
   .gadd{padding:6px 9px;font-size:12px}.gadd .gl,.gtheme .gl{display:none}.gmenu{-webkit-mask-image:linear-gradient(90deg,transparent,#000 10px,#000 calc(100% - 10px),transparent);mask-image:linear-gradient(90deg,transparent,#000 10px,#000 calc(100% - 10px),transparent)}.gmenu a{padding:7px 9px}
   .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px}.cv-title{font-size:14px}.cv-foot{display:none}
   .dtabs{gap:6px}.dtab{padding:7px 11px;font-size:13px}
   .board{padding:14px}
   .brow{grid-template-columns:minmax(0,1fr);gap:4px}

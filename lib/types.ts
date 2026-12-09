@@ -8,6 +8,7 @@ export type Item = {
   tools: string[];
   file_path: string | null;
   file_name: string | null;
+  thumb_path: string | null;
   author_id: string | null;
   author_name: string | null;
   author_email: string | null;

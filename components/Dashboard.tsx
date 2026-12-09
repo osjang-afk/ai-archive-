@@ -9,6 +9,8 @@ import TrendChart from "./TrendChart";
 import ThemeToggle from "./ThemeToggle";
 
 const BUCKET = "attachments";
+const THUMBS = "thumbs"; // 썸네일 이미지(공개 버킷)
+const MAX_THUMB = 5 * 1024 * 1024;
 const MAX_FILE = 50 * 1024 * 1024;
 const SITE = "부서별 AI 자동화 모음";
 // 첫 화면은 전체 대시보드, 부서별 화면은 /depts
@@ -21,6 +23,8 @@ const TOOL_PRESETS = [
 ];
 const MAX_TOOLS = 10;
 type Sort = "new" | "old" | "title";
+type ViewMode = "card" | "list";
+type Pub = (path: string) => string;
 type Me = { id: string; email: string };
 
 // me: 회사 계정으로 로그인한 구성원(없으면 로그인 없이 이용 중).
@@ -69,6 +73,28 @@ const md = (s: string) => {
   return `${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`;
 };
 const isToday = (s: string) => new Date(s).toDateString() === new Date().toDateString();
+// 유튜브 링크면 영상 썸네일을 씁니다.
+const ytId = (u: string | null) =>
+  u?.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/)?.[1] ?? null;
+// 이미지가 없을 때 만드는 표지: 도구별 색
+const TOOL_COLORS: Record<string, string> = {
+  claude: "#B8572F", chatgpt: "#0F8A6A", gemini: "#3F5BD6", copilot: "#2563A8", perplexity: "#1F7A8C",
+  "웹앱": "#2F4FA8", "사내 ai 서버": "#0E6E66", "엑셀 매크로": "#1D6F42", "power automate": "#2052C8",
+  "apps script": "#2E7D32", "파이썬": "#35659A", zapier: "#C2410C", make: "#6D28D9", n8n: "#B4235A",
+};
+const PALETTE = ["#2F4FA8", "#0E6E66", "#8A4B9E", "#B8572F", "#1F7A8C", "#5B6B2E", "#A8324E", "#3E5C76"];
+const coverColor = (i: Item) => {
+  const t = (i.tools?.[0] ?? "").toLowerCase();
+  if (TOOL_COLORS[t]) return TOOL_COLORS[t];
+  let h = 0;
+  for (const c of i.team + i.title) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return PALETTE[h % PALETTE.length];
+};
+const hostLabel = (u: string | null) => {
+  if (!u) return "";
+  if (/^https:\/\/claude\.ai\/artifact\//i.test(u)) return "Claude 아티팩트";
+  try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; }
+};
 
 export default function Dashboard({ page, items, teamList, me, signedIn, isAdmin, loadError }: Props) {
   const router = useRouter();
@@ -86,6 +112,8 @@ export default function Dashboard({ page, items, teamList, me, signedIn, isAdmin
   const [editing, setEditing] = useState<Item | null | undefined>(undefined);
   const [toast, setToast] = useState("");
   const [lnbOpen, setLnbOpen] = useState(false);
+  const [viewMode, setViewMode] = useState<ViewMode>("card");
+  const pub = useCallback<Pub>((path) => supabase.storage.from(THUMBS).getPublicUrl(path).data.publicUrl, [supabase]);
 
   useEffect(() => {
     if (!toast) return;
@@ -262,9 +290,15 @@ export default function Dashboard({ page, items, teamList, me, signedIn, isAdmin
                 items={filtered}
                 total={scoped.length}
                 onOpen={setOpenId}
+                view={viewMode}
+                pub={pub}
                 right={
                   <>
                     {q && <button className="lnk" onClick={() => setQ("")}>검색 지우기</button>}
+                    <div className="seg" role="group" aria-label="보기 방식">
+                      <button className={viewMode === "card" ? "on" : ""} aria-pressed={viewMode === "card"} onClick={() => setViewMode("card")}>썸네일</button>
+                      <button className={viewMode === "list" ? "on" : ""} aria-pressed={viewMode === "list"} onClick={() => setViewMode("list")}>목록</button>
+                    </div>
                     <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="정렬">
                       <option value="new">최신순</option><option value="old">오래된 순</option><option value="title">제목순</option>
                     </select>
@@ -298,6 +332,8 @@ export default function Dashboard({ page, items, teamList, me, signedIn, isAdmin
                 items={items.slice(0, 8)}
                 total={items.length}
                 onOpen={setOpenId}
+                view="card"
+                pub={pub}
                 right={<Link className="btn ghost sm" href="/depts">전체 보기</Link>}
               />
             </div>
@@ -310,6 +346,7 @@ export default function Dashboard({ page, items, teamList, me, signedIn, isAdmin
         <DetailDrawer
           key={open.id}
           item={open}
+          pub={pub}
           canEdit={canEdit(open)}
           onClose={() => setOpenId(null)}
           onEdit={() => setEditing(open)}
@@ -321,6 +358,7 @@ export default function Dashboard({ page, items, teamList, me, signedIn, isAdmin
       {editing !== undefined && (
         <ItemModal
           item={editing}
+          pub={pub}
           teams={teamList}
           defaultTeam={team}
           me={me}
@@ -407,6 +445,54 @@ function Tile({ n, unit, l, s }: { n: React.ReactNode; unit?: string; l: string;
   );
 }
 
+// 썸네일: 올린 이미지 → 유튜브 썸네일 → 자동 표지 순서
+function Cover({ i, pub }: { i: Item; pub: Pub }) {
+  const [broken, setBroken] = useState(false);
+  const imgRef = useRef<HTMLImageElement>(null);
+  const yt = ytId(i.url);
+  const src = i.thumb_path ? pub(i.thumb_path) : yt ? `https://i.ytimg.com/vi/${yt}/hqdefault.jpg` : null;
+  // 화면이 준비되기 전에 이미 실패한 이미지도 자동 표지로 바꿉니다.
+  useEffect(() => {
+    const el = imgRef.current;
+    if (el && el.complete && el.naturalWidth === 0) setBroken(true);
+  }, [src]);
+  if (src && !broken)
+    return (
+      <div className="cover img">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img ref={imgRef} src={src} alt="" loading="lazy" onError={() => setBroken(true)} />
+        {yt && !i.thumb_path && <span className="play" aria-hidden="true">▶</span>}
+      </div>
+    );
+  const tool = i.tools?.[0];
+  const host = hostLabel(i.url);
+  return (
+    <div className="cover gen" style={{ "--c": coverColor(i) } as React.CSSProperties} aria-hidden="true">
+      {tool && <span className="cv-tool">{tool}</span>}
+      <span className="cv-title">{i.title}</span>
+      <span className="cv-foot"><span>{i.team}</span>{host && <span>{host}</span>}</span>
+    </div>
+  );
+}
+
+function Card({ i, pub, onOpen }: { i: Item; pub: Pub; onOpen: (id: string) => void }) {
+  return (
+    <button className="card" onClick={() => onOpen(i.id)}>
+      <Cover i={i} pub={pub} />
+      <span className="cd-b">
+        <span className="cd-t">
+          {i.title}
+          {isToday(i.created_at) && <span className="nb" title="오늘 등록">N</span>}
+        </span>
+        <span className="cd-d">{i.description || "설명이 아직 없습니다."}</span>
+        <span className="cd-m">
+          <span>{i.team}</span><span>{who(i)}</span><span className="mono">{md(i.created_at)}</span>
+        </span>
+      </span>
+    </button>
+  );
+}
+
 function Row({ i, onOpen }: { i: Item; onOpen: (id: string) => void }) {
   return (
     <div className="brow">
@@ -427,11 +513,26 @@ function Row({ i, onOpen }: { i: Item; onOpen: (id: string) => void }) {
 }
 
 function Board({
-  title, items, total, onOpen, right, emptyText,
+  title, items, total, onOpen, right, emptyText, view = "list", pub,
 }: {
   title: string; items: Item[]; total: number;
   onOpen: (id: string) => void; right?: React.ReactNode; emptyText?: string;
+  view?: ViewMode; pub?: Pub;
 }) {
+  if (view === "card" && pub)
+    return (
+      <section className="board">
+        <div className="bh">
+          <h2>{title} <small className="muted">{items.length}{items.length !== total ? ` / ${total}` : ""}건</small></h2>
+          <div className="bh-r tools">{right}</div>
+        </div>
+        {items.length === 0 ? (
+          <div className="bempty">{emptyText ?? "아직 등록된 자동화가 없습니다."}</div>
+        ) : (
+          <div className="cards">{items.map((i) => <Card key={i.id} i={i} pub={pub} onOpen={onOpen} />)}</div>
+        )}
+      </section>
+    );
   return (
     <section className="board">
       <div className="bh">
@@ -451,9 +552,9 @@ function Board({
 }
 
 function DetailDrawer({
-  item, canEdit, onClose, onEdit, onDelete, onFile, onTeam,
+  item, pub, canEdit, onClose, onEdit, onDelete, onFile, onTeam,
 }: {
-  item: Item; canEdit: boolean;
+  item: Item; pub: Pub; canEdit: boolean;
   onClose: () => void; onEdit: () => void; onDelete: () => void; onFile: () => void; onTeam: () => void;
 }) {
   const [armed, setArmed] = useState(false);
@@ -484,6 +585,7 @@ function DetailDrawer({
           </div>
         </div>
         <div className="dw-b">
+          <div className="dw-cover"><Cover i={item} pub={pub} /></div>
           <section className="panel">
             <div className="ph"><h3>자동화 도구</h3></div>
             {item.tools?.length ? (
@@ -526,9 +628,9 @@ function DetailDrawer({
 }
 
 function ItemModal({
-  item, teams, defaultTeam, me, direct, editKey, onClose, onSaved,
+  item, pub, teams, defaultTeam, me, direct, editKey, onClose, onSaved,
 }: {
-  item: Item | null; teams: string[]; defaultTeam: string; me: Me | null;
+  item: Item | null; pub: Pub; teams: string[]; defaultTeam: string; me: Me | null;
   direct: boolean; editKey?: string;
   onClose: () => void; onSaved: (msg: string) => void;
 }) {
@@ -558,6 +660,11 @@ function ItemModal({
   const [author, setAuthor] = useState(item?.author_name ?? read("aiArchive.name"));
   const [file, setFile] = useState<File | null>(null);
   const [dropFile, setDropFile] = useState(false);
+  const [thumb, setThumb] = useState<File | null>(null);
+  const [dropThumb, setDropThumb] = useState(false);
+  // 고른 이미지 미리보기
+  const thumbPreview = useMemo(() => (thumb ? URL.createObjectURL(thumb) : null), [thumb]);
+  useEffect(() => () => { if (thumbPreview) URL.revokeObjectURL(thumbPreview); }, [thumbPreview]);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -577,6 +684,8 @@ function ItemModal({
     if (u && !/^https:\/\/\S+$/i.test(u)) return setErr("링크는 https:// 로 시작해야 합니다.");
     if (!direct && !author.trim()) return setErr("등록자 이름을 입력해 주세요.");
     if (file && file.size > MAX_FILE) return setErr("파일이 50MB를 넘습니다.");
+    if (thumb && !/^image\/(png|jpeg|webp|gif)$/.test(thumb.type)) return setErr("썸네일은 PNG·JPG·WEBP·GIF 이미지만 올릴 수 있습니다.");
+    if (thumb && thumb.size > MAX_THUMB) return setErr("썸네일 이미지가 5MB를 넘습니다.");
     setBusy(true);
     setErr("");
     let file_path = item && !dropFile ? item.file_path : null;
@@ -591,12 +700,21 @@ function ItemModal({
       file_path = path;
       file_name = file.name.slice(0, 200);
     }
+    let thumb_path = item && !dropThumb ? item.thumb_path : null;
+    const oldThumb = direct && item?.thumb_path && (dropThumb || thumb) ? item.thumb_path : null;
+    if (thumb) {
+      const ext = thumb.type.split("/")[1].replace("jpeg", "jpg");
+      const path = `${direct && me ? me.id : "anon"}/${crypto.randomUUID()}.${ext}`;
+      const up = await supabase.storage.from(THUMBS).upload(path, thumb, { contentType: thumb.type });
+      if (up.error) { setBusy(false); return setErr("썸네일을 올리지 못했습니다: " + up.error.message); }
+      thumb_path = path;
+    }
     const row = {
       title: t, team: tm, url: u || null, description: desc.trim() || null,
       tags: tags.split(",").map((x) => x.trim()).filter(Boolean).slice(0, 10),
       // 입력칸에 적고 '추가'를 안 눌렀어도 함께 저장
       tools: [...tools, ...toolText.split(",").map((x) => x.trim().slice(0, 40)).filter((x) => x && !tools.includes(x))].slice(0, MAX_TOOLS),
-      author_name: author.trim().slice(0, 40) || null, file_path, file_name,
+      author_name: author.trim().slice(0, 40) || null, file_path, file_name, thumb_path,
     };
     let error: { message: string } | null = null;
     if (direct && me) {
@@ -617,6 +735,7 @@ function ItemModal({
     setBusy(false);
     if (error) return setErr("저장하지 못했습니다: " + error.message);
     if (oldPath) await supabase.storage.from(BUCKET).remove([oldPath]);
+    if (oldThumb) await supabase.storage.from(THUMBS).remove([oldThumb]);
     try {
       localStorage.setItem("aiArchive.team", tm);
       if (author.trim()) localStorage.setItem("aiArchive.name", author.trim());
@@ -665,6 +784,29 @@ function ItemModal({
           <div className="fgrid">
             <label className="fld"><span>태그 (쉼표로 구분)</span><input type="text" value={tags} onChange={(e) => setTags(e.target.value)} maxLength={300} placeholder="보고서, 엑셀" /></label>
             <label className="fld"><span>등록자 이름{direct ? "" : " *"}</span><input type="text" value={author} onChange={(e) => setAuthor(e.target.value)} maxLength={40} placeholder={me ? me.email.split("@")[0] : "예: 홍길동"} /></label>
+          </div>
+          <div className="fld">
+            <span>썸네일 이미지 <small className="muted">선택 · 목록 카드에 보입니다 (5MB까지). 없으면 표지를 자동으로 만듭니다.</small></span>
+            <div className="thumbPick">
+              <div className="thumbPrev">
+                {thumbPreview ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={thumbPreview} alt="고른 썸네일 미리보기" />
+                ) : item?.thumb_path && !dropThumb ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={pub(item.thumb_path)} alt="현재 썸네일" />
+                ) : (
+                  <span className="muted sm">자동 표지</span>
+                )}
+              </div>
+              <div className="thumbAct">
+                <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" aria-label="썸네일 이미지"
+                  onChange={(e) => { setThumb(e.target.files?.[0] ?? null); setDropThumb(false); }} />
+                {(thumb || (item?.thumb_path && !dropThumb)) && (
+                  <button type="button" className="lnk" onClick={() => { setThumb(null); setDropThumb(true); }}>썸네일 빼기</button>
+                )}
+              </div>
+            </div>
           </div>
           <label className="fld"><span>파일 첨부 (50MB까지)</span><input type="file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
           {item?.file_path && !dropFile && !file && (

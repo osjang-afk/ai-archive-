@@ -55,6 +55,7 @@ create table if not exists public.items (
   updated_at timestamptz not null default now()
 );
 alter table public.items add column if not exists tools text[] not null default '{}';
+alter table public.items add column if not exists thumb_path text;  -- 썸네일 이미지(공개 버킷 thumbs)
 create index if not exists items_created_at_idx on public.items (created_at desc);
 create index if not exists items_team_idx on public.items (team);
 
@@ -75,7 +76,7 @@ grant select, insert, update, delete on public.items to authenticated;
 revoke all on public.items, public.allowed_domains, public.admins from anon;
 revoke all on public.teams from anon, authenticated;
 grant select on public.teams to anon, authenticated;
-grant select (id, title, team, url, description, tags, tools, file_path, file_name,
+grant select (id, title, team, url, description, tags, tools, file_path, file_name, thumb_path,
               author_id, author_name, created_at, updated_at) on public.items to anon;
 revoke execute on function public.is_member(), public.is_admin() from public, anon;
 grant execute on function public.is_member(), public.is_admin() to authenticated;
@@ -142,8 +143,12 @@ begin
   r.author_name := nullif(btrim(coalesce(p ->> 'author_name', '')), '');
   r.file_path := nullif(p ->> 'file_path', '');
   r.file_name := nullif(p ->> 'file_name', '');
+  r.thumb_path := nullif(p ->> 'thumb_path', '');
   if r.file_path is not null and r.file_path not like 'anon/%' then
     raise exception '첨부 경로가 올바르지 않습니다.';
+  end if;
+  if r.thumb_path is not null and r.thumb_path not like 'anon/%' then
+    raise exception '썸네일 경로가 올바르지 않습니다.';
   end if;
   return r;
 end $$;
@@ -153,9 +158,9 @@ language plpgsql security definer set search_path = public as $$
 declare r public.items := public.item_from_json(p_row); v_id uuid;
 begin
   if length(coalesce(p_key, '')) < 20 then raise exception '수정 열쇠가 올바르지 않습니다.'; end if;
-  insert into public.items (title, team, url, description, tags, tools, file_path, file_name,
+  insert into public.items (title, team, url, description, tags, tools, file_path, file_name, thumb_path,
                             author_id, author_name, author_email)
-  values (r.title, r.team, r.url, r.description, r.tags, r.tools, r.file_path, r.file_name,
+  values (r.title, r.team, r.url, r.description, r.tags, r.tools, r.file_path, r.file_name, r.thumb_path,
           auth.uid(), r.author_name, auth.jwt() ->> 'email')
   returning id into v_id;
   insert into public.item_keys (item_id, key_hash) values (v_id, public.key_hash(p_key));
@@ -171,7 +176,7 @@ begin
   end if;
   update public.items set title = r.title, team = r.team, url = r.url,
     description = r.description, tags = r.tags, tools = r.tools, author_name = r.author_name,
-    file_path = r.file_path, file_name = r.file_name
+    file_path = r.file_path, file_name = r.file_name, thumb_path = r.thumb_path
   where id = p_id;
 end $$;
 
@@ -194,6 +199,25 @@ grant execute on function public.add_item_with_key(jsonb, text), public.edit_ite
 drop policy if exists att_add_anon on storage.objects;
 create policy att_add_anon on storage.objects for insert to anon, authenticated
   with check (bucket_id = 'attachments' and (storage.foldername(name))[1] = 'anon');
+
+-- 8) 썸네일 이미지 (공개 버킷: 목록 카드에 보이는 이미지) -----------------------
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('thumbs', 'thumbs', true, 5242880, array['image/png', 'image/jpeg', 'image/webp', 'image/gif'])
+on conflict (id) do update set public = true, file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+-- 로그인 없이 올리는 썸네일은 anon/ 폴더에만, 로그인한 구성원은 자기 폴더에
+drop policy if exists thumb_add_anon on storage.objects;
+create policy thumb_add_anon on storage.objects for insert to anon, authenticated
+  with check (bucket_id = 'thumbs' and (storage.foldername(name))[1] = 'anon');
+drop policy if exists thumb_add on storage.objects;
+create policy thumb_add on storage.objects for insert to authenticated
+  with check (bucket_id = 'thumbs' and public.is_member()
+              and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists thumb_del on storage.objects;
+create policy thumb_del on storage.objects for delete to authenticated
+  using (bucket_id = 'thumbs' and public.is_member()
+         and ((storage.foldername(name))[1] = auth.uid()::text or public.is_admin()));
 
 -- 7) 회사 설정 — 아래 두 줄의 값을 바꿔서 실행하세요 --------------------------
 -- insert into public.allowed_domains (domain) values ('회사도메인.com') on conflict do nothing;

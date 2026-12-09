@@ -5,7 +5,7 @@ import type { Item } from "@/lib/types";
 
 // 로그인하지 않은 방문자에게는 등록자 이메일을 내려보내지 않습니다.
 const PUBLIC_COLS: string =
-  "id,title,team,url,description,tags,tools,file_path,file_name,author_id,author_name,created_at,updated_at";
+  "id,title,team,url,description,tags,tools,file_path,file_name,thumb_path,author_id,author_name,created_at,updated_at";
 
 export type ArchiveData = {
   items: Item[];
