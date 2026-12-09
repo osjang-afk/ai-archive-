@@ -10,6 +10,12 @@ const BUCKET = "attachments";
 const MAX_FILE = 50 * 1024 * 1024;
 const VIEWS = { home: "대시보드", list: "전체 목록" } as const;
 const SITE = "부서별 AI 자동화 모음";
+// 등록 화면에서 눌러서 고르는 자주 쓰는 자동화 도구 (목록에 없으면 직접 입력)
+const TOOL_PRESETS = [
+  "ChatGPT", "Claude", "Gemini", "Copilot", "Perplexity",
+  "엑셀 매크로", "Power Automate", "Apps Script", "파이썬", "Zapier", "Make", "n8n",
+];
+const MAX_TOOLS = 10;
 type View = keyof typeof VIEWS;
 type Sort = "new" | "old" | "title" | "team";
 type Me = { id: string; email: string };
@@ -110,7 +116,7 @@ export default function Dashboard({ items, teamList, me, signedIn, isAdmin, load
     const v = items.filter(
       (i) =>
         (!team || i.team === team) &&
-        (!s || [i.title, i.description, i.team, who(i), ...i.tags].join(" ").toLowerCase().includes(s)),
+        (!s || [i.title, i.description, i.team, who(i), ...i.tags, ...(i.tools ?? [])].join(" ").toLowerCase().includes(s)),
     );
     const cmp: Record<Sort, (a: Item, b: Item) => number> = {
       new: (a, b) => b.created_at.localeCompare(a.created_at),
@@ -186,7 +192,7 @@ export default function Dashboard({ items, teamList, me, signedIn, isAdmin, load
             type="search"
             value={q}
             onChange={(e) => { setQ(e.target.value); if (view === "home" && e.target.value) go("list"); }}
-            placeholder="제목·설명·태그·등록자 검색"
+            placeholder="제목·도구·설명·태그·등록자 검색"
             aria-label="검색"
           />
           <div className="sblk">
@@ -369,6 +375,8 @@ function Row({ i, onOpen }: { i: Item; onOpen: (id: string) => void }) {
     <div className="brow">
       <button className="tl" onClick={() => onOpen(i.id)}>
         <span className="tt2">{i.title}</span>
+        {(i.tools ?? []).slice(0, 2).map((t) => <span key={t} className="tool">{t}</span>)}
+        {(i.tools?.length ?? 0) > 2 && <span className="tool more">+{i.tools.length - 2}</span>}
         {i.file_path && <span className="clip">첨부</span>}
         {isToday(i.created_at) && <span className="nb" title="오늘 등록">N</span>}
       </button>
@@ -440,6 +448,12 @@ function DetailDrawer({
         </div>
         <div className="dw-b">
           <section className="panel">
+            <div className="ph"><h3>자동화 도구</h3></div>
+            {item.tools?.length ? (
+              <div className="chips">{item.tools.map((t) => <span key={t} className="tool lg">{t}</span>)}</div>
+            ) : <p className="muted sm">등록된 도구가 없습니다.</p>}
+          </section>
+          <section className="panel">
             <div className="ph"><h3>설명</h3></div>
             {item.description ? <p className="desc">{item.description}</p> : <p className="muted">설명이 없습니다.</p>}
             {item.tags.length > 0 && <div className="chips" style={{ marginTop: 10 }}>{item.tags.map((t) => <span key={t} className="chip">#{t}</span>)}</div>}
@@ -493,6 +507,17 @@ function ItemModal({
   const [url, setUrl] = useState(item?.url ?? "");
   const [desc, setDesc] = useState(item?.description ?? "");
   const [tags, setTags] = useState(item?.tags.join(", ") ?? "");
+  const [tools, setTools] = useState<string[]>(item?.tools ?? []);
+  const [toolText, setToolText] = useState("");
+  const toggleTool = (t: string) =>
+    setTools((cur) => (cur.includes(t) ? cur.filter((x) => x !== t) : cur.length >= MAX_TOOLS ? cur : [...cur, t]));
+  // 직접 입력: 쉼표로 여러 개 가능
+  const addTyped = () => {
+    const add = toolText.split(",").map((x) => x.trim().slice(0, 40)).filter(Boolean);
+    if (!add.length) return;
+    setTools((cur) => [...cur, ...add.filter((x) => !cur.some((c) => c.toLowerCase() === x.toLowerCase()))].slice(0, MAX_TOOLS));
+    setToolText("");
+  };
   const [author, setAuthor] = useState(item?.author_name ?? read("aiArchive.name"));
   const [file, setFile] = useState<File | null>(null);
   const [dropFile, setDropFile] = useState(false);
@@ -532,6 +557,8 @@ function ItemModal({
     const row = {
       title: t, team: tm, url: u || null, description: desc.trim() || null,
       tags: tags.split(",").map((x) => x.trim()).filter(Boolean).slice(0, 10),
+      // 입력칸에 적고 '추가'를 안 눌렀어도 함께 저장
+      tools: [...tools, ...toolText.split(",").map((x) => x.trim().slice(0, 40)).filter((x) => x && !tools.includes(x))].slice(0, MAX_TOOLS),
       author_name: author.trim().slice(0, 40) || null, file_path, file_name,
     };
     let error: { message: string } | null = null;
@@ -579,6 +606,23 @@ function ItemModal({
             </label>
           </div>
 
+          <div className="fld">
+            <span>자동화 도구 <small className="muted">여러 개 고를 수 있습니다</small></span>
+            <div className="toolPick" role="group" aria-label="자동화 도구">
+              {[...TOOL_PRESETS, ...tools.filter((t) => !TOOL_PRESETS.includes(t))].map((t) => (
+                <button type="button" key={t} className={"tpk" + (tools.includes(t) ? " on" : "")} aria-pressed={tools.includes(t)} onClick={() => toggleTool(t)}>
+                  {tools.includes(t) ? "✓ " : ""}{t}
+                </button>
+              ))}
+            </div>
+            <div className="toolAdd">
+              <input type="text" value={toolText} onChange={(e) => setToolText(e.target.value)} maxLength={120}
+                placeholder="목록에 없는 도구 직접 입력 (예: 사내 챗봇)"
+                aria-label="자동화 도구 직접 입력"
+                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addTyped(); } }} />
+              <button type="button" className="btn ghost sm" onClick={addTyped}>추가</button>
+            </div>
+          </div>
           <label className="fld"><span>링크</span><input type="url" inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" maxLength={2000} /></label>
           <label className="fld"><span>설명</span><textarea rows={4} value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={2000} placeholder="어떤 업무를 어떻게 자동화했고, 얼마나 시간이 줄었는지" /></label>
           <div className="fgrid">

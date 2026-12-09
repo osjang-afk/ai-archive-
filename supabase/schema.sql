@@ -45,6 +45,7 @@ create table if not exists public.items (
   url text check (url is null or url ~* '^https://'),
   description text check (description is null or char_length(description) <= 2000),
   tags text[] not null default '{}',
+  tools text[] not null default '{}' constraint items_tools_max check (cardinality(tools) <= 10),  -- 자동화 도구
   file_path text,
   file_name text,
   author_id uuid default auth.uid() references auth.users (id) on delete set null,
@@ -53,6 +54,7 @@ create table if not exists public.items (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+alter table public.items add column if not exists tools text[] not null default '{}';
 create index if not exists items_created_at_idx on public.items (created_at desc);
 create index if not exists items_team_idx on public.items (team);
 
@@ -73,7 +75,7 @@ grant select, insert, update, delete on public.items to authenticated;
 revoke all on public.items, public.allowed_domains, public.admins from anon;
 revoke all on public.teams from anon, authenticated;
 grant select on public.teams to anon, authenticated;
-grant select (id, title, team, url, description, tags, file_path, file_name,
+grant select (id, title, team, url, description, tags, tools, file_path, file_name,
               author_id, author_name, created_at, updated_at) on public.items to anon;
 revoke execute on function public.is_member(), public.is_admin() from public, anon;
 grant execute on function public.is_member(), public.is_admin() to authenticated;
@@ -135,6 +137,8 @@ begin
   r.url := nullif(btrim(coalesce(p ->> 'url', '')), '');
   r.description := nullif(btrim(coalesce(p ->> 'description', '')), '');
   r.tags := coalesce(array(select jsonb_array_elements_text(coalesce(p -> 'tags', '[]'::jsonb)) limit 10), '{}');
+  r.tools := coalesce(array(select left(btrim(x), 40) from jsonb_array_elements_text(coalesce(p -> 'tools', '[]'::jsonb)) x
+                            where btrim(x) <> '' limit 10), '{}');
   r.author_name := nullif(btrim(coalesce(p ->> 'author_name', '')), '');
   r.file_path := nullif(p ->> 'file_path', '');
   r.file_name := nullif(p ->> 'file_name', '');
@@ -149,9 +153,9 @@ language plpgsql security definer set search_path = public as $$
 declare r public.items := public.item_from_json(p_row); v_id uuid;
 begin
   if length(coalesce(p_key, '')) < 20 then raise exception '수정 열쇠가 올바르지 않습니다.'; end if;
-  insert into public.items (title, team, url, description, tags, file_path, file_name,
+  insert into public.items (title, team, url, description, tags, tools, file_path, file_name,
                             author_id, author_name, author_email)
-  values (r.title, r.team, r.url, r.description, r.tags, r.file_path, r.file_name,
+  values (r.title, r.team, r.url, r.description, r.tags, r.tools, r.file_path, r.file_name,
           auth.uid(), r.author_name, auth.jwt() ->> 'email')
   returning id into v_id;
   insert into public.item_keys (item_id, key_hash) values (v_id, public.key_hash(p_key));
@@ -166,7 +170,7 @@ begin
     raise exception '이 자동화를 수정할 권한이 없습니다.';
   end if;
   update public.items set title = r.title, team = r.team, url = r.url,
-    description = r.description, tags = r.tags, author_name = r.author_name,
+    description = r.description, tags = r.tags, tools = r.tools, author_name = r.author_name,
     file_path = r.file_path, file_name = r.file_name
   where id = p_id;
 end $$;

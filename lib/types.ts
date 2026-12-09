@@ -5,6 +5,7 @@ export type Item = {
   url: string | null;
   description: string | null;
   tags: string[];
+  tools: string[];
   file_path: string | null;
   file_name: string | null;
   author_id: string | null;
