@@ -24,6 +24,25 @@ const hashView = (): View => {
   const h = window.location.hash.slice(1);
   return h in VIEWS ? (h as View) : "home";
 };
+// 로그인 없이 등록한 산출물의 수정 열쇠를 이 브라우저에 보관합니다. { 산출물id: 열쇠 }
+const KEYS = "aiArchive.keys";
+const keysSnapshot = () => {
+  try { return localStorage.getItem(KEYS) || "{}"; } catch { return "{}"; }
+};
+const parseKeys = (raw: string): Record<string, string> => {
+  try { const v = JSON.parse(raw); return v && typeof v === "object" ? v : {}; } catch { return {}; }
+};
+const writeKey = (id: string, key: string | null) => {
+  const k = parseKeys(keysSnapshot());
+  if (key) k[id] = key; else delete k[id];
+  try { localStorage.setItem(KEYS, JSON.stringify(k)); } catch {}
+  window.dispatchEvent(new Event(KEYS));
+};
+const subscribeKeys = (cb: () => void) => {
+  window.addEventListener("storage", cb);
+  window.addEventListener(KEYS, cb);
+  return () => { window.removeEventListener("storage", cb); window.removeEventListener(KEYS, cb); };
+};
 const ko = (a: string, b: string) => a.localeCompare(b, "ko");
 const who = (i: Item) => i.author_name || (i.author_email ? i.author_email.split("@")[0] : "구성원");
 const ymd = (s: string) => {
@@ -43,9 +62,12 @@ export default function Dashboard({ items, categories, me, signedIn, isAdmin, lo
   const refresh = useCallback(() => startTransition(() => router.refresh()), [router]);
 
   // 주소 #home / #list / #mine 으로 화면을 기억
-  const hashed = useSyncExternalStore(subscribeHash, hashView, () => "home" as View);
-  const view: View = !me && hashed === "mine" ? "list" : hashed;
+  const view = useSyncExternalStore(subscribeHash, hashView, () => "home" as View);
   const myId = me?.id ?? "";
+  const keysRaw = useSyncExternalStore(subscribeKeys, keysSnapshot, () => "{}");
+  const myKeys = useMemo(() => parseKeys(keysRaw), [keysRaw]);
+  // 내 산출물: 로그인해서 올린 것 + 이 브라우저에서 로그인 없이 올린 것
+  const isMine = useCallback((i: Item) => (myId !== "" && i.author_id === myId) || Boolean(myKeys[i.id]), [myId, myKeys]);
   const [cat, setCat] = useState("");
   const [team, setTeam] = useState("");
   const [q, setQ] = useState("");
@@ -99,13 +121,13 @@ export default function Dashboard({ items, categories, me, signedIn, isAdmin, lo
   const now = new Date();
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
   const thisMonth = items.filter((i) => new Date(i.created_at).getTime() >= monthStart).length;
-  const mineCount = myId ? items.filter((i) => i.author_id === myId).length : 0;
+  const mineCount = items.filter(isMine).length;
 
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
     const v = items.filter(
       (i) =>
-        (view !== "mine" || i.author_id === myId) &&
+        (view !== "mine" || isMine(i)) &&
         (!team || i.team === team) &&
         (!cat || i.category === cat) &&
         (!s || [i.title, i.description, i.team, i.category, who(i), ...i.tags].join(" ").toLowerCase().includes(s)),
@@ -117,12 +139,13 @@ export default function Dashboard({ items, categories, me, signedIn, isAdmin, lo
       team: (a, b) => ko(a.team, b.team) || b.created_at.localeCompare(a.created_at),
     };
     return v.sort(cmp[sort]);
-  }, [items, view, myId, team, cat, q, sort]);
+  }, [items, view, isMine, team, cat, q, sort]);
 
   const open = items.find((i) => i.id === openId) ?? null;
-  const canEdit = (i: Item) => Boolean(me) && (isAdmin || i.author_id === myId);
-  // 둘러보기 중에 등록을 누르면 로그인 화면으로 안내
-  const startAdd = () => (me ? setEditing(null) : router.push("/login"));
+  // 로그인 권한(작성자·관리자)으로 바로 고칠 수 있는지. 아니면 브라우저의 열쇠로 고칩니다.
+  const direct = (i: Item) => Boolean(me) && (isAdmin || i.author_id === myId);
+  const canEdit = (i: Item) => direct(i) || Boolean(myKeys[i.id]);
+  const startAdd = () => setEditing(null);
   const pickCat = (c: string) => {
     setCat(c);
     if (view === "home") go("list");
@@ -141,9 +164,15 @@ export default function Dashboard({ items, categories, me, signedIn, isAdmin, lo
     window.open(data.signedUrl, "_blank", "noopener");
   }
   async function remove(it: Item) {
-    const { error } = await supabase.from("items").delete().eq("id", it.id);
-    if (error) return setToast("삭제하지 못했습니다: " + error.message);
-    if (it.file_path) await supabase.storage.from(BUCKET).remove([it.file_path]);
+    if (direct(it)) {
+      const { error } = await supabase.from("items").delete().eq("id", it.id);
+      if (error) return setToast("삭제하지 못했습니다: " + error.message);
+      if (it.file_path) await supabase.storage.from(BUCKET).remove([it.file_path]);
+    } else {
+      const { error } = await supabase.rpc("delete_item_with_key", { p_id: it.id, p_key: myKeys[it.id] ?? "" });
+      if (error) return setToast("삭제하지 못했습니다: " + error.message);
+    }
+    writeKey(it.id, null);
     setOpenId(null);
     setToast(`“${it.title}”을(를) 삭제했습니다.`);
     refresh();
@@ -179,7 +208,7 @@ export default function Dashboard({ items, categories, me, signedIn, isAdmin, lo
           <span className="hl">아이센스</span>
         </button>
         <nav className="gmenu" aria-label="주 메뉴">
-          {(Object.keys(VIEWS) as View[]).filter((v) => me || v !== "mine").map((v) => (
+          {(Object.keys(VIEWS) as View[]).map((v) => (
             <a key={v} href={"#" + v} className={view === v ? "on" : ""} onClick={() => setLnbOpen(false)}>{VIEWS[v]}</a>
           ))}
         </nav>
@@ -208,9 +237,9 @@ export default function Dashboard({ items, categories, me, signedIn, isAdmin, lo
           <div className="sblk mgblk">
             <div className="mghd">
               <span>카테고리</span>
-              {me && <button className="mgplus" title="카테고리 추가" aria-label="카테고리 추가" onClick={() => setCatForm((v) => !v)}>+</button>}
+              <button className="mgplus" title="카테고리 추가" aria-label="카테고리 추가" onClick={() => setCatForm((v) => !v)}>+</button>
             </div>
-            {me && catForm && (
+            {catForm && (
               <form className="mgadd" onSubmit={addCategory}>
                 <input type="text" autoFocus value={newCat} onChange={(e) => setNewCat(e.target.value)} maxLength={20} placeholder="새 카테고리 이름" aria-label="새 카테고리 이름" />
                 <button className="btn sm">추가</button>
@@ -262,11 +291,7 @@ export default function Dashboard({ items, categories, me, signedIn, isAdmin, lo
                 <Tile n={items.length} unit="건" l="전체 산출물" s={`카테고리 ${allCats.length}개`} />
                 <Tile n={thisMonth} unit="건" l={`${now.getMonth() + 1}월 등록`} s="이번 달 1일부터" />
                 <Tile n={teamRows.length} unit="팀" l="등록한 팀" s={teamRows[0] ? `최다 ${teamRows[0][0]}` : "아직 없음"} />
-                {me ? (
-                  <Tile n={mineCount} unit="건" l="내가 등록" s="수정·삭제 가능" />
-                ) : (
-                  <Tile n={allCats.length} unit="개" l="카테고리" s="로그인하면 등록 가능" />
-                )}
+                <Tile n={mineCount} unit="건" l="내가 등록" s={me ? "수정·삭제 가능" : "이 브라우저에서 수정·삭제 가능"} />
               </div>
               <div className="g2">
                 <section className="panel">
@@ -336,7 +361,7 @@ export default function Dashboard({ items, categories, me, signedIn, isAdmin, lo
               }
             />
           )}
-          <p className="muted sm foot">누구나 로그인 없이 목록을 볼 수 있습니다. 등록·수정·삭제는 회사 이메일로 로그인한 뒤에 할 수 있으며, 등록한 사람과 시각이 함께 저장됩니다.</p>
+          <p className="muted sm foot">로그인 없이 누구나 보고 등록할 수 있습니다. 로그인 없이 올린 산출물은 등록한 브라우저에서만 수정·삭제할 수 있고, 다른 기기에서 고쳐야 하면 관리자에게 요청하세요.</p>
         </main>
       </div>
 
@@ -353,13 +378,15 @@ export default function Dashboard({ items, categories, me, signedIn, isAdmin, lo
           onTeam={() => { setOpenId(null); pickTeam(open.team); }}
         />
       )}
-      {me && editing !== undefined && (
+      {editing !== undefined && (
         <ItemModal
           item={editing}
           categories={allCats}
           teams={teamsAZ}
           defaultCat={cat}
           me={me}
+          direct={editing ? direct(editing) : Boolean(me)}
+          editKey={editing ? myKeys[editing.id] : undefined}
           onClose={() => setEditing(undefined)}
           onSaved={(msg) => { setEditing(undefined); setToast(msg); refresh(); }}
         />
@@ -492,9 +519,10 @@ function DetailDrawer({
 }
 
 function ItemModal({
-  item, categories, teams, defaultCat, me, onClose, onSaved,
+  item, categories, teams, defaultCat, me, direct, editKey, onClose, onSaved,
 }: {
-  item: Item | null; categories: string[]; teams: string[]; defaultCat: string; me: Me;
+  item: Item | null; categories: string[]; teams: string[]; defaultCat: string; me: Me | null;
+  direct: boolean; editKey?: string;
   onClose: () => void; onSaved: (msg: string) => void;
 }) {
   const supabase = useMemo(() => createClient(), []);
@@ -526,15 +554,17 @@ function ItemModal({
     if (!tm) return setErr("팀을 입력해 주세요.");
     if (!category) return setErr("카테고리를 고르세요.");
     if (u && !/^https:\/\/\S+$/i.test(u)) return setErr("링크는 https:// 로 시작해야 합니다.");
+    if (!direct && !author.trim()) return setErr("등록자 이름을 입력해 주세요.");
     if (file && file.size > MAX_FILE) return setErr("파일이 50MB를 넘습니다.");
     setBusy(true);
     setErr("");
     let file_path = item && !dropFile ? item.file_path : null;
     let file_name = item && !dropFile ? item.file_name : null;
-    const oldPath = item?.file_path && (dropFile || file) ? item.file_path : null;
+    // 바꾸거나 뺀 옛 첨부는 로그인 권한이 있을 때만 저장소에서 지웁니다.
+    const oldPath = direct && item?.file_path && (dropFile || file) ? item.file_path : null;
     if (file) {
       const safe = file.name.replace(/[^\w.\-]+/g, "_").slice(-80) || "file";
-      const path = `${me.id}/${crypto.randomUUID()}-${safe}`;
+      const path = `${direct && me ? me.id : "anon"}/${crypto.randomUUID()}-${safe}`;
       const up = await supabase.storage.from(BUCKET).upload(path, file, { contentType: file.type || undefined });
       if (up.error) { setBusy(false); return setErr("파일을 올리지 못했습니다: " + up.error.message); }
       file_path = path;
@@ -545,11 +575,24 @@ function ItemModal({
       tags: tags.split(",").map((x) => x.trim()).filter(Boolean).slice(0, 10),
       author_name: author.trim().slice(0, 40) || null, file_path, file_name,
     };
-    const res = item
-      ? await supabase.from("items").update(row).eq("id", item.id)
-      : await supabase.from("items").insert({ ...row, author_id: me.id });
+    let error: { message: string } | null = null;
+    if (direct && me) {
+      const res = item
+        ? await supabase.from("items").update(row).eq("id", item.id)
+        : await supabase.from("items").insert({ ...row, author_id: me.id });
+      error = res.error;
+    } else if (item) {
+      const res = await supabase.rpc("edit_item_with_key", { p_id: item.id, p_key: editKey ?? "", p_row: row });
+      error = res.error;
+    } else {
+      // 로그인 없이 등록: 새 열쇠를 만들어 이 브라우저에 보관
+      const key = crypto.randomUUID() + crypto.randomUUID();
+      const res = await supabase.rpc("add_item_with_key", { p_row: row, p_key: key });
+      error = res.error;
+      if (!res.error && typeof res.data === "string") writeKey(res.data, key);
+    }
     setBusy(false);
-    if (res.error) return setErr("저장하지 못했습니다: " + res.error.message);
+    if (error) return setErr("저장하지 못했습니다: " + error.message);
     if (oldPath) await supabase.storage.from(BUCKET).remove([oldPath]);
     try {
       localStorage.setItem("aiArchive.team", tm);
@@ -579,13 +622,14 @@ function ItemModal({
           <label className="fld"><span>설명</span><textarea rows={4} value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={2000} placeholder="무엇을 만들었고 어디에 쓰는지" /></label>
           <div className="fgrid">
             <label className="fld"><span>태그 (쉼표로 구분)</span><input type="text" value={tags} onChange={(e) => setTags(e.target.value)} maxLength={300} placeholder="보고서, 자동화" /></label>
-            <label className="fld"><span>등록자 이름</span><input type="text" value={author} onChange={(e) => setAuthor(e.target.value)} maxLength={40} placeholder={me.email.split("@")[0]} /></label>
+            <label className="fld"><span>등록자 이름{direct ? "" : " *"}</span><input type="text" value={author} onChange={(e) => setAuthor(e.target.value)} maxLength={40} placeholder={me ? me.email.split("@")[0] : "예: 홍길동"} /></label>
           </div>
           <label className="fld"><span>파일 첨부 (50MB까지)</span><input type="file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
           {item?.file_path && !dropFile && !file && (
             <div className="wnote">현재 파일: {item.file_name || "첨부 파일"} <button type="button" className="lnk" onClick={() => setDropFile(true)}>첨부 빼기</button></div>
           )}
           {dropFile && !file && <div className="wnote warn">저장하면 첨부 파일이 빠집니다.</div>}
+          {!direct && !item && <div className="wnote">로그인 없이 등록하면 이 브라우저에서만 수정·삭제할 수 있습니다.</div>}
           {err && <p className="err">{err}</p>}
         </div>
         <div className="mdl-f">

@@ -117,6 +117,92 @@ create policy att_del on storage.objects for delete to authenticated
   using (bucket_id = 'attachments' and public.is_member()
          and ((storage.foldername(name))[1] = auth.uid()::text or public.is_admin()));
 
--- 6) 회사 설정 — 아래 두 줄의 값을 바꿔서 실행하세요 --------------------------
+-- 6) 로그인 없이 등록 -------------------------------------------------------
+-- 로그인하지 않은 사람은 등록할 때 받은 "수정 열쇠"(브라우저에 보관)로만 수정·삭제합니다.
+-- 열쇠 원문은 저장하지 않고 해시만 보관하며, 이 표는 누구도 직접 읽을 수 없습니다.
+create table if not exists public.item_keys (
+  item_id uuid primary key references public.items (id) on delete cascade,
+  key_hash text not null
+);
+alter table public.item_keys enable row level security;
+revoke all on public.item_keys from anon, authenticated;
+
+create or replace function public.key_hash(p_key text) returns text
+language sql immutable set search_path = public as $$
+  select encode(sha256(convert_to(coalesce(p_key, ''), 'UTF8')), 'hex');
+$$;
+
+create or replace function public.item_from_json(p jsonb) returns public.items
+language plpgsql stable set search_path = public as $$
+declare r public.items;
+begin
+  r.title := btrim(p ->> 'title');
+  r.team := btrim(p ->> 'team');
+  r.category := p ->> 'category';
+  r.url := nullif(btrim(coalesce(p ->> 'url', '')), '');
+  r.description := nullif(btrim(coalesce(p ->> 'description', '')), '');
+  r.tags := coalesce(array(select jsonb_array_elements_text(coalesce(p -> 'tags', '[]'::jsonb)) limit 10), '{}');
+  r.author_name := nullif(btrim(coalesce(p ->> 'author_name', '')), '');
+  r.file_path := nullif(p ->> 'file_path', '');
+  r.file_name := nullif(p ->> 'file_name', '');
+  if r.file_path is not null and r.file_path not like 'anon/%' then
+    raise exception '첨부 경로가 올바르지 않습니다.';
+  end if;
+  return r;
+end $$;
+
+create or replace function public.add_item_with_key(p_row jsonb, p_key text) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare r public.items := public.item_from_json(p_row); v_id uuid;
+begin
+  if length(coalesce(p_key, '')) < 20 then raise exception '수정 열쇠가 올바르지 않습니다.'; end if;
+  insert into public.items (title, team, category, url, description, tags, file_path, file_name,
+                            author_id, author_name, author_email)
+  values (r.title, r.team, r.category, r.url, r.description, r.tags, r.file_path, r.file_name,
+          auth.uid(), r.author_name, auth.jwt() ->> 'email')
+  returning id into v_id;
+  insert into public.item_keys (item_id, key_hash) values (v_id, public.key_hash(p_key));
+  return v_id;
+end $$;
+
+create or replace function public.edit_item_with_key(p_id uuid, p_key text, p_row jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+declare r public.items := public.item_from_json(p_row);
+begin
+  if not exists (select 1 from public.item_keys k where k.item_id = p_id and k.key_hash = public.key_hash(p_key)) then
+    raise exception '이 산출물을 수정할 권한이 없습니다.';
+  end if;
+  update public.items set title = r.title, team = r.team, category = r.category, url = r.url,
+    description = r.description, tags = r.tags, author_name = r.author_name,
+    file_path = r.file_path, file_name = r.file_name
+  where id = p_id;
+end $$;
+
+create or replace function public.delete_item_with_key(p_id uuid, p_key text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.item_keys k where k.item_id = p_id and k.key_hash = public.key_hash(p_key)) then
+    raise exception '이 산출물을 삭제할 권한이 없습니다.';
+  end if;
+  delete from public.items where id = p_id;
+end $$;
+
+revoke execute on function public.item_from_json(jsonb), public.key_hash(text) from public, anon, authenticated;
+revoke execute on function public.add_item_with_key(jsonb, text), public.edit_item_with_key(uuid, text, jsonb),
+  public.delete_item_with_key(uuid, text) from public;
+grant execute on function public.add_item_with_key(jsonb, text), public.edit_item_with_key(uuid, text, jsonb),
+  public.delete_item_with_key(uuid, text) to anon, authenticated;
+
+-- 카테고리 추가도 로그인 없이 (삭제는 관리자만)
+grant insert (name, sort) on public.categories to anon;
+drop policy if exists cat_add on public.categories;
+create policy cat_add on public.categories for insert to anon, authenticated with check (true);
+
+-- 로그인 없이 올리는 첨부 파일은 anon/ 폴더에만
+drop policy if exists att_add_anon on storage.objects;
+create policy att_add_anon on storage.objects for insert to anon, authenticated
+  with check (bucket_id = 'attachments' and (storage.foldername(name))[1] = 'anon');
+
+-- 7) 회사 설정 — 아래 두 줄의 값을 바꿔서 실행하세요 --------------------------
 -- insert into public.allowed_domains (domain) values ('회사도메인.com') on conflict do nothing;
 -- insert into public.admins (email) values ('관리자@회사도메인.com') on conflict do nothing;
