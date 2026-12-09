@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { Category, Item } from "@/lib/types";
@@ -15,6 +15,14 @@ type Me = { id: string; email: string };
 
 type Props = { items: Item[]; categories: Category[]; me: Me; isAdmin: boolean; loadError: string };
 
+const subscribeHash = (cb: () => void) => {
+  window.addEventListener("hashchange", cb);
+  return () => window.removeEventListener("hashchange", cb);
+};
+const hashView = (): View => {
+  const h = window.location.hash.slice(1);
+  return h in VIEWS ? (h as View) : "home";
+};
 const ko = (a: string, b: string) => a.localeCompare(b, "ko");
 const who = (i: Item) => i.author_name || (i.author_email ? i.author_email.split("@")[0] : "구성원");
 const ymd = (s: string) => {
@@ -33,7 +41,8 @@ export default function Dashboard({ items, categories, me, isAdmin, loadError }:
   const [, startTransition] = useTransition();
   const refresh = useCallback(() => startTransition(() => router.refresh()), [router]);
 
-  const [view, setView] = useState<View>("home");
+  // 주소 #home / #list / #mine 으로 화면을 기억
+  const view = useSyncExternalStore(subscribeHash, hashView, () => "home" as View);
   const [cat, setCat] = useState("");
   const [team, setTeam] = useState("");
   const [q, setQ] = useState("");
@@ -45,19 +54,11 @@ export default function Dashboard({ items, categories, me, isAdmin, loadError }:
   const [catForm, setCatForm] = useState(false);
   const [newCat, setNewCat] = useState("");
 
-  // 주소 #home / #list / #mine 으로 화면을 기억
-  useEffect(() => {
-    const read = () => {
-      const h = window.location.hash.slice(1);
-      setView(h in VIEWS ? (h as View) : "home");
-    };
-    read();
-    window.addEventListener("hashchange", read);
-    return () => window.removeEventListener("hashchange", read);
-  }, []);
   const go = (v: View) => {
-    if (window.location.hash !== "#" + v) window.location.hash = v;
-    setView(v);
+    if (window.location.hash !== "#" + v) {
+      window.history.pushState(null, "", "#" + v);
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    }
     setLnbOpen(false);
   };
 
@@ -328,6 +329,7 @@ export default function Dashboard({ items, categories, me, isAdmin, loadError }:
 
       {open && (
         <DetailDrawer
+          key={open.id}
           item={open}
           color={color(open.category)}
           canEdit={canEdit(open)}
@@ -413,13 +415,15 @@ function DetailDrawer({
   onClose: () => void; onEdit: () => void; onDelete: () => void; onFile: () => void; onTeam: () => void;
 }) {
   const [armed, setArmed] = useState(false);
+  const closeRef = useRef(onClose);
+  useEffect(() => { closeRef.current = onClose; });
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    // 등록·수정 창이 위에 떠 있으면 Esc 는 그 창만 닫습니다.
+    const k = (e: KeyboardEvent) => e.key === "Escape" && !document.querySelector(".mdl") && closeRef.current();
     window.addEventListener("keydown", k);
     document.body.classList.add("lock");
     return () => { window.removeEventListener("keydown", k); document.body.classList.remove("lock"); };
-  }, [onClose]);
-  useEffect(() => setArmed(false), [item.id]);
+  }, []);
   const link = item.url && /^https:\/\//i.test(item.url) ? item.url : null;
 
   return (
@@ -494,11 +498,13 @@ function ItemModal({
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
+  const escRef = useRef({ onClose, busy });
+  useEffect(() => { escRef.current = { onClose, busy }; });
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && !busy && onClose();
+    const k = (e: KeyboardEvent) => e.key === "Escape" && !escRef.current.busy && escRef.current.onClose();
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, [onClose, busy]);
+  }, []);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
