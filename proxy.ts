@@ -2,8 +2,6 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { SUPABASE_KEY, SUPABASE_URL, isConfigured } from "@/lib/supabase/env";
 
-const PUBLIC = ["/login", "/auth"];
-
 export async function proxy(request: NextRequest) {
   if (!isConfigured) return NextResponse.next();
   let response = NextResponse.next({ request });
@@ -19,16 +17,8 @@ export async function proxy(request: NextRequest) {
       },
     },
   });
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  const path = request.nextUrl.pathname;
-  if (!user && !PUBLIC.some((p) => path.startsWith(p))) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/login";
-    url.search = "";
-    return NextResponse.redirect(url);
-  }
+  // 로그인 세션만 갱신합니다. 보기는 로그인 없이 가능하므로 막지 않습니다.
+  await supabase.auth.getUser();
   return response;
 }
 

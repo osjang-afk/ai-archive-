@@ -70,6 +70,11 @@ alter table public.categories enable row level security;
 alter table public.items enable row level security;
 
 grant select, insert, update, delete on public.categories, public.items to authenticated;
+-- 보기는 로그인 없이 누구나 (읽기 전용). 등록자 이메일(author_email)은 로그인한 사람에게만 보입니다.
+revoke all on public.items, public.categories, public.allowed_domains, public.admins from anon;
+grant select on public.categories to anon;
+grant select (id, title, team, category, url, description, tags, file_path, file_name,
+              author_id, author_name, created_at, updated_at) on public.items to anon;
 revoke execute on function public.is_member(), public.is_admin() from public, anon;
 grant execute on function public.is_member(), public.is_admin() to authenticated;
 
@@ -77,7 +82,7 @@ drop policy if exists cat_read on public.categories;
 drop policy if exists cat_add on public.categories;
 drop policy if exists cat_admin_upd on public.categories;
 drop policy if exists cat_admin_del on public.categories;
-create policy cat_read on public.categories for select to authenticated using (public.is_member());
+create policy cat_read on public.categories for select to anon, authenticated using (true);
 create policy cat_add on public.categories for insert to authenticated with check (public.is_member());
 create policy cat_admin_upd on public.categories for update to authenticated using (public.is_admin());
 create policy cat_admin_del on public.categories for delete to authenticated using (public.is_admin());
@@ -86,7 +91,7 @@ drop policy if exists item_read on public.items;
 drop policy if exists item_add on public.items;
 drop policy if exists item_upd on public.items;
 drop policy if exists item_del on public.items;
-create policy item_read on public.items for select to authenticated using (public.is_member());
+create policy item_read on public.items for select to anon, authenticated using (true);
 create policy item_add on public.items for insert to authenticated
   with check (public.is_member() and author_id = auth.uid());
 create policy item_upd on public.items for update to authenticated
@@ -103,8 +108,8 @@ on conflict (id) do nothing;
 drop policy if exists att_read on storage.objects;
 drop policy if exists att_add on storage.objects;
 drop policy if exists att_del on storage.objects;
-create policy att_read on storage.objects for select to authenticated
-  using (bucket_id = 'attachments' and public.is_member());
+create policy att_read on storage.objects for select to anon, authenticated
+  using (bucket_id = 'attachments');
 create policy att_add on storage.objects for insert to authenticated
   with check (bucket_id = 'attachments' and public.is_member()
               and (storage.foldername(name))[1] = auth.uid()::text);

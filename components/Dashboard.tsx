@@ -13,7 +13,8 @@ type View = keyof typeof VIEWS;
 type Sort = "new" | "old" | "title" | "team";
 type Me = { id: string; email: string };
 
-type Props = { items: Item[]; categories: Category[]; me: Me; isAdmin: boolean; loadError: string };
+// me: 등록·수정할 수 있는 로그인 구성원. 없으면 둘러보기(읽기 전용) 모드입니다.
+type Props = { items: Item[]; categories: Category[]; me: Me | null; signedIn: boolean; isAdmin: boolean; loadError: string };
 
 const subscribeHash = (cb: () => void) => {
   window.addEventListener("hashchange", cb);
@@ -35,14 +36,16 @@ const md = (s: string) => {
 };
 const isToday = (s: string) => new Date(s).toDateString() === new Date().toDateString();
 
-export default function Dashboard({ items, categories, me, isAdmin, loadError }: Props) {
+export default function Dashboard({ items, categories, me, signedIn, isAdmin, loadError }: Props) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
   const [, startTransition] = useTransition();
   const refresh = useCallback(() => startTransition(() => router.refresh()), [router]);
 
   // 주소 #home / #list / #mine 으로 화면을 기억
-  const view = useSyncExternalStore(subscribeHash, hashView, () => "home" as View);
+  const hashed = useSyncExternalStore(subscribeHash, hashView, () => "home" as View);
+  const view: View = !me && hashed === "mine" ? "list" : hashed;
+  const myId = me?.id ?? "";
   const [cat, setCat] = useState("");
   const [team, setTeam] = useState("");
   const [q, setQ] = useState("");
@@ -96,13 +99,13 @@ export default function Dashboard({ items, categories, me, isAdmin, loadError }:
   const now = new Date();
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
   const thisMonth = items.filter((i) => new Date(i.created_at).getTime() >= monthStart).length;
-  const mineCount = items.filter((i) => i.author_id === me.id).length;
+  const mineCount = myId ? items.filter((i) => i.author_id === myId).length : 0;
 
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
     const v = items.filter(
       (i) =>
-        (view !== "mine" || i.author_id === me.id) &&
+        (view !== "mine" || i.author_id === myId) &&
         (!team || i.team === team) &&
         (!cat || i.category === cat) &&
         (!s || [i.title, i.description, i.team, i.category, who(i), ...i.tags].join(" ").toLowerCase().includes(s)),
@@ -114,10 +117,12 @@ export default function Dashboard({ items, categories, me, isAdmin, loadError }:
       team: (a, b) => ko(a.team, b.team) || b.created_at.localeCompare(a.created_at),
     };
     return v.sort(cmp[sort]);
-  }, [items, view, me.id, team, cat, q, sort]);
+  }, [items, view, myId, team, cat, q, sort]);
 
   const open = items.find((i) => i.id === openId) ?? null;
-  const canEdit = (i: Item) => isAdmin || i.author_id === me.id;
+  const canEdit = (i: Item) => Boolean(me) && (isAdmin || i.author_id === myId);
+  // 둘러보기 중에 등록을 누르면 로그인 화면으로 안내
+  const startAdd = () => (me ? setEditing(null) : router.push("/login"));
   const pickCat = (c: string) => {
     setCat(c);
     if (view === "home") go("list");
@@ -174,14 +179,18 @@ export default function Dashboard({ items, categories, me, isAdmin, loadError }:
           <span className="hl">아이센스</span>
         </button>
         <nav className="gmenu" aria-label="주 메뉴">
-          {(Object.keys(VIEWS) as View[]).map((v) => (
+          {(Object.keys(VIEWS) as View[]).filter((v) => me || v !== "mine").map((v) => (
             <a key={v} href={"#" + v} className={view === v ? "on" : ""} onClick={() => setLnbOpen(false)}>{VIEWS[v]}</a>
           ))}
         </nav>
         <div className="gright">
-          <button className="gadd" onClick={() => setEditing(null)}>+ <span className="gl">산출물 </span>등록</button>
-          <span className="me"><b>{me.email.split("@")[0]}</b>{isAdmin ? " · 관리자" : ""}</span>
-          <form action="/auth/signout" method="post"><button className="gbtn">로그아웃</button></form>
+          <button className="gadd" onClick={startAdd}>+ <span className="gl">산출물 </span>등록</button>
+          {me && <span className="me"><b>{me.email.split("@")[0]}</b>{isAdmin ? " · 관리자" : ""}</span>}
+          {signedIn ? (
+            <form action="/auth/signout" method="post"><button className="gbtn">로그아웃</button></form>
+          ) : (
+            <a className="gbtn" href="/login">로그인</a>
+          )}
         </div>
       </header>
 
@@ -199,9 +208,9 @@ export default function Dashboard({ items, categories, me, isAdmin, loadError }:
           <div className="sblk mgblk">
             <div className="mghd">
               <span>카테고리</span>
-              <button className="mgplus" title="카테고리 추가" aria-label="카테고리 추가" onClick={() => setCatForm((v) => !v)}>+</button>
+              {me && <button className="mgplus" title="카테고리 추가" aria-label="카테고리 추가" onClick={() => setCatForm((v) => !v)}>+</button>}
             </div>
-            {catForm && (
+            {me && catForm && (
               <form className="mgadd" onSubmit={addCategory}>
                 <input type="text" autoFocus value={newCat} onChange={(e) => setNewCat(e.target.value)} maxLength={20} placeholder="새 카테고리 이름" aria-label="새 카테고리 이름" />
                 <button className="btn sm">추가</button>
@@ -253,7 +262,11 @@ export default function Dashboard({ items, categories, me, isAdmin, loadError }:
                 <Tile n={items.length} unit="건" l="전체 산출물" s={`카테고리 ${allCats.length}개`} />
                 <Tile n={thisMonth} unit="건" l={`${now.getMonth() + 1}월 등록`} s="이번 달 1일부터" />
                 <Tile n={teamRows.length} unit="팀" l="등록한 팀" s={teamRows[0] ? `최다 ${teamRows[0][0]}` : "아직 없음"} />
-                <Tile n={mineCount} unit="건" l="내가 등록" s="수정·삭제 가능" />
+                {me ? (
+                  <Tile n={mineCount} unit="건" l="내가 등록" s="수정·삭제 가능" />
+                ) : (
+                  <Tile n={allCats.length} unit="개" l="카테고리" s="로그인하면 등록 가능" />
+                )}
               </div>
               <div className="g2">
                 <section className="panel">
@@ -311,7 +324,7 @@ export default function Dashboard({ items, categories, me, isAdmin, loadError }:
                     <option value="new">최신순</option><option value="old">오래된 순</option>
                     <option value="title">제목순</option><option value="team">팀순</option>
                   </select>
-                  <button className="btn sm" onClick={() => setEditing(null)}>+ 등록</button>
+                  <button className="btn sm" onClick={startAdd}>+ 등록</button>
                 </>
               }
               emptyText={
@@ -323,7 +336,7 @@ export default function Dashboard({ items, categories, me, isAdmin, loadError }:
               }
             />
           )}
-          <p className="muted sm foot">등록한 사람과 시각이 함께 저장되며, 회사 계정으로 로그인한 구성원은 모두 목록을 볼 수 있습니다.</p>
+          <p className="muted sm foot">누구나 로그인 없이 목록을 볼 수 있습니다. 등록·수정·삭제는 회사 이메일로 로그인한 뒤에 할 수 있으며, 등록한 사람과 시각이 함께 저장됩니다.</p>
         </main>
       </div>
 
@@ -340,7 +353,7 @@ export default function Dashboard({ items, categories, me, isAdmin, loadError }:
           onTeam={() => { setOpenId(null); pickTeam(open.team); }}
         />
       )}
-      {editing !== undefined && (
+      {me && editing !== undefined && (
         <ItemModal
           item={editing}
           categories={allCats}
@@ -438,7 +451,7 @@ function DetailDrawer({
           </div>
           <h2>{item.title}</h2>
           <div className="dw-meta">
-            <span>{who(item)} · {item.author_email ?? ""}</span>
+            <span>{who(item)}{item.author_email ? ` · ${item.author_email}` : ""}</span>
             <span className="mono">{ymd(item.created_at)} 등록</span>
           </div>
         </div>
