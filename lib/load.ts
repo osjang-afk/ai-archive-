@@ -1,0 +1,43 @@
+import { connection } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { isConfigured } from "@/lib/supabase/env";
+import type { Item } from "@/lib/types";
+
+// 로그인하지 않은 방문자에게는 등록자 이메일을 내려보내지 않습니다.
+const PUBLIC_COLS: string =
+  "id,title,team,url,description,tags,tools,file_path,file_name,author_id,author_name,created_at,updated_at";
+
+export type ArchiveData = {
+  items: Item[];
+  teamList: string[];
+  me: { id: string; email: string } | null;
+  signedIn: boolean;
+  isAdmin: boolean;
+  loadError: string;
+};
+
+// 첫 화면(부서별 자동화)과 전체 대시보드가 함께 쓰는 데이터. 설정이 안 됐으면 null.
+export async function loadArchive(): Promise<ArchiveData | null> {
+  await connection();
+  if (!isConfigured) return null;
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const [items, teams, member, admin] = await Promise.all([
+    supabase.from("items").select(user ? "*" : PUBLIC_COLS).order("created_at", { ascending: false }).limit(5000),
+    supabase.from("teams").select("name").order("sort").order("name"),
+    user ? supabase.rpc("is_member") : Promise.resolve({ data: false }),
+    user ? supabase.rpc("is_admin") : Promise.resolve({ data: false }),
+  ]);
+  const me = user && member.data ? { id: user.id, email: user.email ?? "" } : null;
+  return {
+    items: (items.data ?? []) as unknown as Item[],
+    teamList: (teams.data ?? []).map((t) => t.name as string),
+    me,
+    signedIn: Boolean(user),
+    isAdmin: Boolean(me && admin.data),
+    loadError: items.error || teams.error ? "데이터를 불러오지 못했습니다. DB 스키마(supabase/schema.sql)를 실행했는지 확인해 주세요." : "",
+  };
+}

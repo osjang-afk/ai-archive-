@@ -1,37 +1,44 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { Item } from "@/lib/types";
+import type { ArchiveData } from "@/lib/load";
 import TrendChart from "./TrendChart";
 import ThemeToggle from "./ThemeToggle";
 
 const BUCKET = "attachments";
 const MAX_FILE = 50 * 1024 * 1024;
-const VIEWS = { home: "대시보드", list: "전체 목록" } as const;
 const SITE = "부서별 AI 자동화 모음";
+// 첫 화면(부서별 자동화)과 별도 페이지(전체 대시보드)
+const PAGES = { depts: { href: "/", label: "부서별 자동화" }, dashboard: { href: "/dashboard", label: "전체 대시보드" } } as const;
+type Page = keyof typeof PAGES;
 // 등록 화면에서 눌러서 고르는 자주 쓰는 자동화 도구 (목록에 없으면 직접 입력)
 const TOOL_PRESETS = [
   "ChatGPT", "Claude", "Gemini", "Copilot", "Perplexity",
   "엑셀 매크로", "Power Automate", "Apps Script", "파이썬", "Zapier", "Make", "n8n",
 ];
 const MAX_TOOLS = 10;
-type View = keyof typeof VIEWS;
-type Sort = "new" | "old" | "title" | "team";
+type Sort = "new" | "old" | "title";
 type Me = { id: string; email: string };
 
 // me: 회사 계정으로 로그인한 구성원(없으면 로그인 없이 이용 중).
 // teamList: 부서 목록(DB teams 표의 순서).
-type Props = { items: Item[]; teamList: string[]; me: Me | null; signedIn: boolean; isAdmin: boolean; loadError: string };
+type Props = ArchiveData & { page: Page };
 
+// 고른 부서는 주소 끝 #t=부서명 으로 기억합니다(뒤로 가기·링크 공유 가능).
 const subscribeHash = (cb: () => void) => {
   window.addEventListener("hashchange", cb);
-  return () => window.removeEventListener("hashchange", cb);
+  window.addEventListener("popstate", cb);
+  return () => { window.removeEventListener("hashchange", cb); window.removeEventListener("popstate", cb); };
 };
-const hashView = (): View => {
-  const h = window.location.hash.slice(1);
-  return h in VIEWS ? (h as View) : "home";
+const hashTeam = () => {
+  const h = window.location.hash;
+  if (!h.startsWith("#t=")) return "";
+  try { return decodeURIComponent(h.slice(3)); } catch { return ""; }
 };
+const teamHref = (t: string) => (t ? "/#t=" + encodeURIComponent(t) : "/");
 // 로그인 없이 등록한 자동화의 수정 열쇠를 이 브라우저에 보관합니다. { 자동화id: 열쇠 }
 const KEYS = "aiArchive.keys";
 const keysSnapshot = () => {
@@ -63,32 +70,22 @@ const md = (s: string) => {
 };
 const isToday = (s: string) => new Date(s).toDateString() === new Date().toDateString();
 
-export default function Dashboard({ items, teamList, me, signedIn, isAdmin, loadError }: Props) {
+export default function Dashboard({ page, items, teamList, me, signedIn, isAdmin, loadError }: Props) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
   const [, startTransition] = useTransition();
   const refresh = useCallback(() => startTransition(() => router.refresh()), [router]);
 
-  // 주소 #home / #list 로 화면을 기억
-  const view = useSyncExternalStore(subscribeHash, hashView, () => "home" as View);
+  const hashed = useSyncExternalStore(subscribeHash, hashTeam, () => "");
   const myId = me?.id ?? "";
   const keysRaw = useSyncExternalStore(subscribeKeys, keysSnapshot, () => "{}");
   const myKeys = useMemo(() => parseKeys(keysRaw), [keysRaw]);
-  const [team, setTeam] = useState("");
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<Sort>("new");
   const [openId, setOpenId] = useState<string | null>(null);
   const [editing, setEditing] = useState<Item | null | undefined>(undefined);
   const [toast, setToast] = useState("");
   const [lnbOpen, setLnbOpen] = useState(false);
-
-  const go = (v: View) => {
-    if (window.location.hash !== "#" + v) {
-      window.history.pushState(null, "", "#" + v);
-      window.dispatchEvent(new HashChangeEvent("hashchange"));
-    }
-    setLnbOpen(false);
-  };
 
   useEffect(() => {
     if (!toast) return;
@@ -101,41 +98,51 @@ export default function Dashboard({ items, teamList, me, signedIn, isAdmin, load
     for (const it of items) (by[it.team] ??= { n: 0 }).n++;
     return Object.entries(by).sort((a, b) => b[1].n - a[1].n || ko(a[0], b[0]));
   }, [items]);
+  const counts = useMemo(() => Object.fromEntries(teamRows.map(([t, r]) => [t, r.n])), [teamRows]);
   // 정해 둔 부서 순서 + (혹시 있으면) 목록에 없는 옛 부서
   const teamsAZ = useMemo(
     () => [...teamList, ...teamRows.map(([t]) => t).filter((t) => !teamList.includes(t)).sort(ko)],
     [teamList, teamRows],
   );
+  // 첫 화면에서만 부서를 고릅니다. 없는 부서 이름이면 전체로.
+  const team = page === "depts" && teamsAZ.includes(hashed) ? hashed : "";
+
+  // 부서 고르기: 첫 화면에서는 주소만 바꾸고, 대시보드에서는 첫 화면으로 이동
+  const pickTeam = (t: string) => {
+    setLnbOpen(false);
+    if (page !== "depts") return router.push(teamHref(t));
+    const next = t ? "#t=" + encodeURIComponent(t) : window.location.pathname;
+    if (t === team && (t || !window.location.hash)) return;
+    window.history.pushState(null, "", next);
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  };
 
   const now = new Date();
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
   const thisMonth = items.filter((i) => new Date(i.created_at).getTime() >= monthStart).length;
 
+  const scoped = useMemo(() => (team ? items.filter((i) => i.team === team) : items), [items, team]);
+  const scopedMonth = scoped.filter((i) => new Date(i.created_at).getTime() >= monthStart).length;
+  const scopedLast = scoped.reduce((m, i) => (i.created_at > m ? i.created_at : m), "");
+
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
-    const v = items.filter(
-      (i) =>
-        (!team || i.team === team) &&
-        (!s || [i.title, i.description, i.team, who(i), ...i.tags, ...(i.tools ?? [])].join(" ").toLowerCase().includes(s)),
+    const v = scoped.filter(
+      (i) => !s || [i.title, i.description, i.team, who(i), ...i.tags, ...(i.tools ?? [])].join(" ").toLowerCase().includes(s),
     );
     const cmp: Record<Sort, (a: Item, b: Item) => number> = {
       new: (a, b) => b.created_at.localeCompare(a.created_at),
       old: (a, b) => a.created_at.localeCompare(b.created_at),
       title: (a, b) => ko(a.title, b.title),
-      team: (a, b) => ko(a.team, b.team) || b.created_at.localeCompare(a.created_at),
     };
     return v.sort(cmp[sort]);
-  }, [items, team, q, sort]);
+  }, [scoped, q, sort]);
 
   const open = items.find((i) => i.id === openId) ?? null;
   // 로그인 권한(작성자·관리자)으로 바로 고칠 수 있는지. 아니면 브라우저의 열쇠로 고칩니다.
   const direct = (i: Item) => Boolean(me) && (isAdmin || i.author_id === myId);
   const canEdit = (i: Item) => direct(i) || Boolean(myKeys[i.id]);
   const startAdd = () => setEditing(null);
-  const pickTeam = (t: string) => {
-    setTeam(t);
-    go("list");
-  };
 
   async function openFile(it: Item) {
     if (!it.file_path) return;
@@ -157,19 +164,22 @@ export default function Dashboard({ items, teamList, me, signedIn, isAdmin, load
     setToast(`“${it.title}”을(를) 삭제했습니다.`);
     refresh();
   }
-  const filterLabel = team;
+  const scopeName = team || "전체";
 
   return (
     <div className={lnbOpen ? "drawerOpen" : ""}>
       <header className="gnb">
         <button className="burger" onClick={() => setLnbOpen((v) => !v)} aria-label="왼쪽 메뉴 열기">☰ 메뉴</button>
-        <button className="home" onClick={() => go("home")} aria-label="홈">
+        <Link className="home" href="/" onClick={(e) => { if (page === "depts") { e.preventDefault(); pickTeam(""); } }} aria-label="첫 화면">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V20h14V9.5" /></svg>
           <span className="hl">아이센스</span>
-        </button>
+        </Link>
         <nav className="gmenu" aria-label="주 메뉴">
-          {(Object.keys(VIEWS) as View[]).map((v) => (
-            <a key={v} href={"#" + v} className={view === v ? "on" : ""} onClick={() => setLnbOpen(false)}>{VIEWS[v]}</a>
+          {(Object.keys(PAGES) as Page[]).map((p) => (
+            <Link key={p} href={PAGES[p].href} className={page === p ? "on" : ""} aria-current={page === p ? "page" : undefined}
+              onClick={(e) => { if (p === "depts" && page === "depts") { e.preventDefault(); pickTeam(""); } setLnbOpen(false); }}>
+              {PAGES[p].label}
+            </Link>
           ))}
         </nav>
         <div className="gright">
@@ -187,19 +197,22 @@ export default function Dashboard({ items, teamList, me, signedIn, isAdmin, load
       <div className="shell">
         <aside className="lnb" aria-label="메뉴">
           <div className="lnb-h"><b>{SITE}</b><span className="cnt">{items.length}</span></div>
-          <input
-            className="search"
-            type="search"
-            value={q}
-            onChange={(e) => { setQ(e.target.value); if (view === "home" && e.target.value) go("list"); }}
-            placeholder="제목·도구·설명·태그·등록자 검색"
-            aria-label="검색"
-          />
+          {page === "depts" && (
+            <input
+              className="search"
+              type="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="제목·도구·설명·태그·등록자 검색"
+              aria-label="검색"
+            />
+          )}
           <div className="sblk">
-            {(Object.keys(VIEWS) as View[]).map((v) => (
-              <button key={v} className={"sitem" + (view === v ? " on" : "")} onClick={() => { if (v === "list") setTeam(""); go(v); }}>
-                <span className="sl">{VIEWS[v]}</span>{v === "list" && <span className="cnt">{items.length}</span>}
-              </button>
+            {(Object.keys(PAGES) as Page[]).map((p) => (
+              <Link key={p} href={PAGES[p].href} className={"sitem" + (page === p ? " on" : "")}
+                onClick={(e) => { if (p === "depts" && page === "depts") { e.preventDefault(); pickTeam(""); } setLnbOpen(false); }}>
+                <span className="sl">{PAGES[p].label}</span>{p === "depts" && <span className="cnt">{items.length}</span>}
+              </Link>
             ))}
           </div>
         </aside>
@@ -207,18 +220,62 @@ export default function Dashboard({ items, teamList, me, signedIn, isAdmin, load
 
         <main>
           <div className="crumb">
-            <a href="#home">아이센스</a><span aria-hidden="true">›</span>
-            <a href="#home">{SITE}</a><span aria-hidden="true">›</span>
-            <span>{VIEWS[view]}</span>
-            {filterLabel && view !== "home" && (<><span aria-hidden="true">›</span><span>{filterLabel}</span></>)}
+            <Link href="/">아이센스</Link><span aria-hidden="true">›</span>
+            <Link href="/">{SITE}</Link><span aria-hidden="true">›</span>
+            <span>{PAGES[page].label}</span>
+            {team && (<><span aria-hidden="true">›</span><span>{team}</span></>)}
           </div>
           <div className="ptitle">
-            <h1>{view === "home" ? SITE : VIEWS[view]}</h1>
-            <span className="muted">각 부서가 AI로 자동화한 업무를 한곳에 모아 두고 찾아봅니다.</span>
+            <h1>{page === "depts" ? SITE : PAGES[page].label}</h1>
+            <span className="muted">
+              {page === "depts"
+                ? "각 부서가 AI로 자동화한 업무를 한곳에 모아 두고 찾아봅니다. 부서를 눌러 보세요."
+                : "전 부서의 등록 현황을 한눈에 봅니다. 부서를 누르면 그 부서 자동화로 이동합니다."}
+            </span>
           </div>
           {loadError && <div className="wnote warn">{loadError}</div>}
 
-          {view === "home" ? (
+          {page === "depts" ? (
+            <div className="stack">
+              <nav className="dtabs" aria-label="부서 선택">
+                <button className={"dtab" + (team ? "" : " on")} aria-pressed={!team} onClick={() => pickTeam("")}>
+                  전체<span className="dn">{items.length}</span>
+                </button>
+                {teamsAZ.map((t) => (
+                  <button key={t} className={"dtab" + (team === t ? " on" : "") + (counts[t] ? "" : " zero")} aria-pressed={team === t} onClick={() => pickTeam(t)}>
+                    {t}<span className="dn">{counts[t] ?? 0}</span>
+                  </button>
+                ))}
+              </nav>
+              <div className="tiles">
+                <Tile n={scoped.length} unit="건" l={`${scopeName} 자동화`} s={team ? `전체 ${items.length}건 중` : `부서 ${teamsAZ.length}곳`} />
+                <Tile n={scopedMonth} unit="건" l={`${now.getMonth() + 1}월 등록`} s="이번 달 1일부터" />
+                <Tile n={scopedLast ? ymd(scopedLast) : "–"} l="최근 등록일" s={scopedLast ? `${scopeName} 기준` : "아직 등록 없음"} />
+              </div>
+              <Board
+                title={`${scopeName} 자동화`}
+                items={filtered}
+                total={scoped.length}
+                onOpen={setOpenId}
+                right={
+                  <>
+                    {q && <button className="lnk" onClick={() => setQ("")}>검색 지우기</button>}
+                    <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="정렬">
+                      <option value="new">최신순</option><option value="old">오래된 순</option><option value="title">제목순</option>
+                    </select>
+                    <button className="btn sm" onClick={startAdd}>+ 등록</button>
+                  </>
+                }
+                emptyText={
+                  q
+                    ? "검색어에 맞는 자동화가 없습니다."
+                    : team
+                      ? `${team}에 아직 등록된 자동화가 없습니다. “+ 등록”으로 첫 자동화를 올려 주세요.`
+                      : "아직 등록된 자동화가 없습니다. 오른쪽 위 “+ 자동화 등록”으로 첫 자동화를 올려 주세요."
+                }
+              />
+            </div>
+          ) : (
             <div className="stack">
               <div className="tiles">
                 <Tile n={items.length} unit="건" l="전체 자동화" s={`부서 ${teamsAZ.length}곳`} />
@@ -232,38 +289,12 @@ export default function Dashboard({ items, teamList, me, signedIn, isAdmin, load
               </section>
               <Board
                 title="최근 등록"
-                items={[...items].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 8)}
+                items={items.slice(0, 8)}
                 total={items.length}
                 onOpen={setOpenId}
-                right={<button className="btn ghost sm" onClick={() => { setTeam(""); go("list"); }}>전체 보기</button>}
+                right={<Link className="btn ghost sm" href="/">전체 보기</Link>}
               />
             </div>
-          ) : (
-            <Board
-              title={VIEWS[view] + (filterLabel ? ` · ${filterLabel}` : "")}
-              items={filtered}
-              total={items.length}
-              onOpen={setOpenId}
-              right={
-                <>
-                  {(team || q) && <button className="lnk" onClick={() => { setTeam(""); setQ(""); }}>필터 지우기</button>}
-                  <select value={team} onChange={(e) => setTeam(e.target.value)} aria-label="부서">
-                    <option value="">모든 부서</option>
-                    {teamsAZ.map((t) => <option key={t}>{t}</option>)}
-                  </select>
-                  <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="정렬">
-                    <option value="new">최신순</option><option value="old">오래된 순</option>
-                    <option value="title">제목순</option><option value="team">부서순</option>
-                  </select>
-                  <button className="btn sm" onClick={startAdd}>+ 등록</button>
-                </>
-              }
-              emptyText={
-                items.length === 0
-                  ? "아직 등록된 자동화가 없습니다. 오른쪽 위 “+ 자동화 등록”으로 첫 자동화를 올려 주세요."
-                  : "조건에 맞는 자동화가 없습니다. 필터를 바꿔 보세요."
-              }
-            />
           )}
           <p className="muted sm foot">로그인 없이 누구나 보고 등록할 수 있습니다. 로그인 없이 올린 자동화는 등록한 브라우저에서만 수정·삭제할 수 있고, 다른 기기에서 고쳐야 하면 관리자에게 요청하세요.</p>
         </main>
@@ -298,7 +329,7 @@ export default function Dashboard({ items, teamList, me, signedIn, isAdmin, load
   );
 }
 
-// 대시보드 전용: 부서별 현황표. 부서 이름이나 숫자를 누르면 그 부서 목록으로 이동합니다.
+// 전체 대시보드 전용: 부서별 현황표. 부서 이름이나 숫자를 누르면 첫 화면의 그 부서로 이동합니다.
 function DeptTable({
   teams, items, monthStart, onTeam,
 }: {
@@ -315,7 +346,7 @@ function DeptTable({
   const monthTotal = teams.reduce((s, t) => s + (st[t]?.month || 0), 0);
   return (
     <section className="panel">
-      <div className="ph"><h2>부서별 현황</h2><span className="muted sm">부서나 숫자를 누르면 그 부서 목록으로</span></div>
+      <div className="ph"><h2>부서별 현황</h2><span className="muted sm">부서나 숫자를 누르면 그 부서 자동화로</span></div>
       <div className="dtw">
         <table className="dt">
           <thead>
@@ -360,11 +391,11 @@ function DeptTable({
   );
 }
 
-function Tile({ n, unit, l, s }: { n: number; unit: string; l: string; s: string }) {
+function Tile({ n, unit, l, s }: { n: React.ReactNode; unit?: string; l: string; s: string }) {
   return (
     <div className="tile">
       <div className="l">{l}</div>
-      <div className="n">{n}<small> {unit}</small></div>
+      <div className="n">{n}{unit && <small> {unit}</small>}</div>
       <div className="s">{s}</div>
     </div>
   );
