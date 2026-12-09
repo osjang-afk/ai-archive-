@@ -3,13 +3,14 @@ export const instant = false;
 
 import Link from "next/link";
 import LoginForm from "@/components/LoginForm";
+import ThemeToggle from "@/components/ThemeToggle";
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const sp = await searchParams;
   const error = typeof sp.error === "string" ? sp.error : undefined;
   return (
     <div className="login">
-      <header className="gnb"><Link className="home" href="/">아이센스</Link></header>
+      <header className="gnb"><Link className="home" href="/">아이센스</Link><span style={{ marginLeft: "auto" }}><ThemeToggle /></span></header>
       <main className="loginWrap">
         <div className="loginCard">
           <h1>AI 산출물 보관함</h1>

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { Category, Item } from "@/lib/types";
 import TrendChart from "./TrendChart";
+import ThemeToggle from "./ThemeToggle";
 
 const PAL = ["#0E6E66", "#C2410C", "#1D5FD6", "#6B4FA0", "#8C5900", "#B42318", "#1F7A3E", "#5E6A7B"];
 const BUCKET = "attachments";
@@ -73,7 +74,6 @@ export default function Dashboard({ items, categories, teamList, me, signedIn, i
   const [team, setTeam] = useState("");
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<Sort>("new");
-  const [grouped, setGrouped] = useState(true); // 카테고리 → 팀별로 나눠 보기
   const [openId, setOpenId] = useState<string | null>(null);
   const [editing, setEditing] = useState<Item | null | undefined>(undefined);
   const [toast, setToast] = useState("");
@@ -109,18 +109,6 @@ export default function Dashboard({ items, categories, teamList, me, signedIn, i
     for (const i of items) m[i.category] = (m[i.category] || 0) + 1;
     return m;
   }, [items]);
-  // 카테고리 안의 부서별 건수 (정해 둔 부서 순서, 0건 포함)
-  const catTeams = useMemo(() => {
-    const m: Record<string, Record<string, number>> = {};
-    for (const it of items) {
-      const t = (m[it.category] ??= {});
-      t[it.team] = (t[it.team] || 0) + 1;
-    }
-    const order = [...teamList, ...Object.values(m).flatMap(Object.keys).filter((t) => !teamList.includes(t))];
-    const out: Record<string, [string, number][]> = {};
-    for (const c of allCats) out[c] = [...new Set(order)].map((t) => [t, m[c]?.[t] || 0] as [string, number]);
-    return out;
-  }, [items, allCats, teamList]);
   const teamRows = useMemo(() => {
     const by: Record<string, { n: number; c: Record<string, number> }> = {};
     for (const it of items) {
@@ -171,7 +159,7 @@ export default function Dashboard({ items, categories, teamList, me, signedIn, i
   };
   const pickCatTeam = (c: string, t: string) => {
     setCat(c);
-    setTeam(cat === c && team === t ? "" : t);
+    setTeam(t);
     if (view === "home") go("list");
     setLnbOpen(false);
   };
@@ -238,6 +226,7 @@ export default function Dashboard({ items, categories, teamList, me, signedIn, i
         </nav>
         <div className="gright">
           <button className="gadd" onClick={startAdd}>+ <span className="gl">산출물 </span>등록</button>
+          <ThemeToggle />
           {me && <span className="me"><b>{me.email.split("@")[0]}</b>{isAdmin ? " · 관리자" : ""}</span>}
           {signedIn ? (
             <form action="/auth/signout" method="post"><button className="gbtn">로그아웃</button></form>
@@ -274,38 +263,14 @@ export default function Dashboard({ items, categories, teamList, me, signedIn, i
             </button>
             {allCats.map((c) => (
               <div key={c} className="srow">
-                <button className={"sitem" + (cat === c ? " on" : "")} onClick={() => pickCat(c)} aria-expanded={cat === c}>
-                  <span className="sl">
-                    <span className="car" aria-hidden="true">{catTeams[c]?.length ? (cat === c ? "▾" : "▸") : ""}</span>
-                    <i className="dot" style={{ background: color(c) }} />{c}
-                  </span>
+                <button className={"sitem" + (cat === c ? " on" : "")} onClick={() => pickCat(c)}>
+                  <span className="sl"><i className="dot" style={{ background: color(c) }} />{c}</span>
                   <span className="cnt">{catCount[c] || 0}</span>
                 </button>
                 {isAdmin && !catCount[c] && (
                   <button className="ptx" title="카테고리 삭제" aria-label={`${c} 카테고리 삭제`} onClick={() => removeCategory(c)}>×</button>
                 )}
               </div>
-            )).flatMap((row, idx) => {
-              // 고른 카테고리는 그 안의 팀을 펼쳐 보여 줍니다.
-              const c = allCats[idx];
-              const sub = cat === c && catTeams[c]?.length ? (
-                <div key={c + ":teams"} className="subt" role="group" aria-label={`${c} 팀`}>
-                  {catTeams[c].map(([t, n]) => (
-                    <button key={t} className={"sitem sub" + (team === t ? " on" : "") + (n ? "" : " zero")} onClick={() => pickCatTeam(c, t)}>
-                      <span className="sl">{t}</span><span className="cnt">{n}</span>
-                    </button>
-                  ))}
-                </div>
-              ) : null;
-              return sub ? [row, sub] : [row];
-            })}
-          </div>
-          <div className="sblk">
-            <div className="sgrp"><span>부서</span><span>{teamsAZ.length}개 부서</span></div>
-            {teamsAZ.map((t) => (
-              <button key={t} className={"sitem" + (team === t ? " on" : "")} onClick={() => pickTeam(t)}>
-                <span className="sl">{t}</span><span className="cnt">{teamRows.find(([n]) => n === t)?.[1].n ?? 0}</span>
-              </button>
             ))}
           </div>
         </aside>
@@ -332,35 +297,19 @@ export default function Dashboard({ items, categories, teamList, me, signedIn, i
                 <Tile n={teamRows.length} unit="개" l="등록한 부서" s={teamRows[0] ? `최다 ${teamRows[0][0]}` : "아직 없음"} />
                 <Tile n={mineCount} unit="건" l="내가 등록" s={me ? "수정·삭제 가능" : "이 브라우저에서 수정·삭제 가능"} />
               </div>
-              <div className="g2">
-                <section className="panel">
-                  <div className="ph"><h2>부서별 등록 현황</h2><span className="muted sm">막대를 누르면 그 부서 목록으로</span></div>
-                  {teamRows.length === 0 ? (
-                    <Empty text="아직 등록된 산출물이 없습니다." />
-                  ) : (
-                    <div className="hbars">
-                      {teamRows.map(([t, v]) => (
-                        <button key={t} className="hbr" title={t} onClick={() => pickTeam(t)}>
-                          <span className="hbn">{t}</span>
-                          <span className="hbt" style={{ width: `${(v.n / (teamRows[0][1].n || 1)) * 100}%` }}>
-                            {allCats.filter((c) => v.c[c]).map((c) => (
-                              <i key={c} title={`${c} ${v.c[c]}건`} style={{ width: `${(v.c[c] / v.n) * 100}%`, background: color(c) }} />
-                            ))}
-                          </span>
-                          <b className="mono">{v.n}</b>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  <div className="legend" style={{ marginTop: 12 }}>
-                    {allCats.map((c) => <span key={c}><i className="dot" style={{ background: color(c) }} />{c} {catCount[c] || 0}</span>)}
-                  </div>
-                </section>
-                <section className="panel">
-                  <div className="ph"><h2>최근 12주 등록 추이</h2><span className="muted sm">주 단위 · 월요일 시작</span></div>
-                  <TrendChart dates={items.map((i) => i.created_at)} />
-                </section>
-              </div>
+              <DeptTable
+                teams={teamsAZ}
+                cats={allCats}
+                items={items}
+                color={color}
+                onCell={pickCatTeam}
+                onTeam={(t) => { setCat(""); pickTeam(t); }}
+                onCat={pickCat}
+              />
+              <section className="panel">
+                <div className="ph"><h2>최근 12주 등록 추이</h2><span className="muted sm">주 단위 · 월요일 시작</span></div>
+                <TrendChart dates={items.map((i) => i.created_at)} />
+              </section>
               <Board
                 title="최근 등록"
                 items={[...items].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 8)}
@@ -374,10 +323,6 @@ export default function Dashboard({ items, categories, teamList, me, signedIn, i
             <Board
               title={VIEWS[view] + (filterLabel ? ` · ${filterLabel}` : "")}
               items={filtered}
-              grouped={grouped}
-              catOrder={allCats}
-              teamOrder={teamsAZ}
-              fill={view !== "mine" && !team && !q ? (cat ? [cat] : allCats) : null}
               total={view === "mine" ? mineCount : items.length}
               color={color}
               onOpen={setOpenId}
@@ -387,9 +332,6 @@ export default function Dashboard({ items, categories, teamList, me, signedIn, i
                   <select value={team} onChange={(e) => setTeam(e.target.value)} aria-label="부서">
                     <option value="">모든 부서</option>
                     {teamsAZ.map((t) => <option key={t}>{t}</option>)}
-                  </select>
-                  <select value={grouped ? "g" : "f"} onChange={(e) => setGrouped(e.target.value === "g")} aria-label="보기 방식">
-                    <option value="g">부서별로 나눠 보기</option><option value="f">한 줄 목록</option>
                   </select>
                   <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="정렬">
                     <option value="new">최신순</option><option value="old">오래된 순</option>
@@ -442,6 +384,78 @@ export default function Dashboard({ items, categories, teamList, me, signedIn, i
   );
 }
 
+// 대시보드 전용: 부서(행) × 카테고리(열) 현황표. 칸을 누르면 그 목록으로 이동합니다.
+function DeptTable({
+  teams, cats, items, color, onCell, onTeam, onCat,
+}: {
+  teams: string[]; cats: string[]; items: Item[]; color: (c: string) => string;
+  onCell: (c: string, t: string) => void; onTeam: (t: string) => void; onCat: (c: string) => void;
+}) {
+  const n: Record<string, Record<string, number>> = {};
+  const byCat: Record<string, number> = {};
+  for (const i of items) {
+    (n[i.team] ??= {})[i.category] = (n[i.team]?.[i.category] || 0) + 1;
+    byCat[i.category] = (byCat[i.category] || 0) + 1;
+  }
+  const rowTotal = (t: string) => cats.reduce((s, c) => s + (n[t]?.[c] || 0), 0);
+  const max = Math.max(1, ...teams.map(rowTotal));
+  return (
+    <section className="panel">
+      <div className="ph"><h2>부서별 현황</h2><span className="muted sm">숫자를 누르면 그 부서·카테고리 목록으로</span></div>
+      <div className="dtw">
+        <table className="dt">
+          <thead>
+            <tr>
+              <th scope="col">부서</th>
+              {cats.map((c) => (
+                <th key={c} scope="col">
+                  <button className="dth" onClick={() => onCat(c)}><i className="dot" style={{ background: color(c) }} />{c}</button>
+                </th>
+              ))}
+              <th scope="col">합계</th>
+              <th scope="col" className="dbar-h">비중</th>
+            </tr>
+          </thead>
+          <tbody>
+            {teams.map((t) => {
+              const tot = rowTotal(t);
+              return (
+                <tr key={t} className={tot ? "" : "zero"}>
+                  <th scope="row"><button className="dth" onClick={() => onTeam(t)}>{t}</button></th>
+                  {cats.map((c) => {
+                    const v = n[t]?.[c] || 0;
+                    return (
+                      <td key={c} className="num">
+                        {v ? <button className="dcell" onClick={() => onCell(c, t)} aria-label={`${t} ${c} ${v}건`}>{v}</button> : <span className="dz">–</span>}
+                      </td>
+                    );
+                  })}
+                  <td className="num tot">{tot}</td>
+                  <td className="dbar">
+                    <span className="hbt" style={{ width: `${(tot / max) * 100}%` }}>
+                      {cats.filter((c) => n[t]?.[c]).map((c) => (
+                        <i key={c} title={`${c} ${n[t][c]}건`} style={{ width: `${(n[t][c] / tot) * 100}%`, background: color(c) }} />
+                      ))}
+                    </span>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">합계</th>
+              {cats.map((c) => <td key={c} className="num">{byCat[c] || 0}</td>)}
+              <td className="num tot">{items.length}</td>
+              <td />
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
+  );
+}
+
 function Tile({ n, unit, l, s }: { n: number; unit: string; l: string; s: string }) {
   return (
     <div className="tile">
@@ -452,15 +466,11 @@ function Tile({ n, unit, l, s }: { n: number; unit: string; l: string; s: string
   );
 }
 
-function Empty({ text }: { text: string }) {
-  return <div className="empty"><div className="ei" /><p>{text}</p></div>;
-}
-
-function Row({ i, color, onOpen, showCat = true }: { i: Item; color: (c: string) => string; onOpen: (id: string) => void; showCat?: boolean }) {
+function Row({ i, color, onOpen }: { i: Item; color: (c: string) => string; onOpen: (id: string) => void }) {
   return (
     <div className="brow">
       <button className="tl" onClick={() => onOpen(i.id)}>
-        {showCat && <span className="ctag" style={{ color: color(i.category), borderColor: color(i.category) }}>{i.category}</span>}
+        <span className="ctag" style={{ color: color(i.category), borderColor: color(i.category) }}>{i.category}</span>
         <span className="tt2">{i.title}</span>
         {i.file_path && <span className="clip">첨부</span>}
         {isToday(i.created_at) && <span className="nb" title="오늘 등록">N</span>}
@@ -474,35 +484,12 @@ function Row({ i, color, onOpen, showCat = true }: { i: Item; color: (c: string)
   );
 }
 
-// 카테고리 → 부서 순서로 나눈 묶음. 각 묶음 안의 순서는 받은 items 순서(정렬)를 따릅니다.
-// fill 에 카테고리를 주면 그 카테고리마다 모든 부서 칸을 (0건이어도) 보여 줍니다.
-function groupItems(items: Item[], catOrder: string[], teamOrder: string[], fill: string[] | null) {
-  const byCat = new Map<string, Map<string, Item[]>>();
-  for (const i of items) {
-    const teams = byCat.get(i.category) ?? byCat.set(i.category, new Map()).get(i.category)!;
-    (teams.get(i.team) ?? teams.set(i.team, []).get(i.team)!).push(i);
-  }
-  const rank = (list: string[], x: string) => { const k = list.indexOf(x); return k < 0 ? 1e9 : k; };
-  const cats = [...new Set([...(fill ?? []), ...byCat.keys()])]
-    .sort((a, b) => rank(catOrder, a) - rank(catOrder, b) || ko(a, b));
-  return cats.map((c) => {
-    const m = byCat.get(c) ?? new Map<string, Item[]>();
-    const teams = [...new Set([...(fill ? teamOrder : []), ...m.keys()])]
-      .sort((a, b) => rank(teamOrder, a) - rank(teamOrder, b) || ko(a, b));
-    return { c, teams: teams.map((t) => [t, m.get(t) ?? []] as [string, Item[]]) };
-  });
-}
-
 function Board({
-  title, items, total, color, onOpen, right, emptyText, grouped = false, catOrder = [], teamOrder = [], fill = null,
+  title, items, total, color, onOpen, right, emptyText,
 }: {
   title: string; items: Item[]; total: number; color: (c: string) => string;
   onOpen: (id: string) => void; right?: React.ReactNode; emptyText?: string;
-  grouped?: boolean; catOrder?: string[]; teamOrder?: string[]; fill?: string[] | null;
 }) {
-  const [closed, setClosed] = useState<Set<string>>(() => new Set());
-  const toggle = (k: string) =>
-    setClosed((prev) => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   return (
     <section className="board">
       <div className="bh">
@@ -512,32 +499,8 @@ function Board({
       <div className="brow bhead" aria-hidden="true">
         <span>제목</span><span>부서</span><span>등록자</span><span>등록일</span>
       </div>
-      {items.length === 0 && !(grouped && fill) ? (
+      {items.length === 0 ? (
         <div className="bempty">{emptyText ?? "아직 등록된 산출물이 없습니다."}</div>
-      ) : grouped ? (
-        groupItems(items, catOrder, teamOrder, fill).map(({ c, teams }) => (
-          <div key={c} className="gcat">
-            <div className="gcat-h" style={{ borderColor: color(c) }}>
-              <i className="dot" style={{ background: color(c) }} />
-              <b>{c}</b>
-              <span className="muted mono">{teams.reduce((n, [, v]) => n + v.length, 0)}건</span>
-            </div>
-            {teams.map(([t, list]) => {
-              const k = c + "\u0000" + t;
-              const open = !closed.has(k) && list.length > 0;
-              return (
-                <div key={t} className={"gteam" + (list.length ? "" : " zero")}>
-                  <button className="gteam-h" onClick={() => toggle(k)} aria-expanded={open} disabled={!list.length}>
-                    <span className="car" aria-hidden="true">{list.length ? (open ? "▾" : "▸") : ""}</span>
-                    <span className="gt">{t}</span>
-                    <span className="cnt">{list.length}</span>
-                  </button>
-                  {open && list.map((i) => <Row key={i.id} i={i} color={color} onOpen={onOpen} showCat={false} />)}
-                </div>
-              );
-            })}
-          </div>
-        ))
       ) : (
         items.map((i) => <Row key={i.id} i={i} color={color} onOpen={onOpen} />)
       )}
