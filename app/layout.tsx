@@ -9,8 +9,8 @@ const THEME_BOOT =
   "try{if(localStorage.getItem('aiArchive.theme')==='dark')document.documentElement.dataset.theme='dark'}catch(e){}";
 
 export const metadata: Metadata = {
-  title: "AI 산출물 보관함 · 아이센스",
-  description: "각 팀이 AI로 만든 산출물과 아티팩트를 등록하고 찾아보는 사내 보관함",
+  title: "부서별 AI 자동화 모음 · 아이센스",
+  description: "각 부서가 AI로 자동화한 업무를 등록하고 찾아보는 모음",
   robots: { index: false, follow: false },
 };
 

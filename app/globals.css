@@ -58,12 +58,6 @@ h1{font-size:22px}h2{font-size:16px}h3{font-size:14px}
 .sgrp{display:flex;justify-content:space-between;gap:6px;align-items:baseline;padding:0 10px 6px;font-size:12px;font-weight:700;color:var(--ink)}
 .sgrp span+span{font-weight:500;font-size:11px;color:var(--muted)}
 .sblk{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
-.mghd{display:flex;align-items:center;gap:6px;margin:0 2px 6px;padding:6px 6px 6px 10px;border-left:3px solid var(--accent);background:var(--accent-soft);border-radius:0 8px 8px 0;font-size:12.5px;font-weight:800;color:var(--ink)}
-.mghd span{flex:1}
-.mgplus{width:24px;height:24px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--accent);font-size:16px;line-height:1;font-weight:700;cursor:pointer;display:grid;place-items:center;padding:0}
-.mgplus:hover{border-color:var(--accent);background:var(--accent);color:var(--surface)}
-.mgadd{display:flex;gap:4px;padding:0 4px 8px}.mgadd input{flex:1}
-.ptx{border:0;background:none;color:var(--muted);cursor:pointer;padding:0 6px;font-size:15px;line-height:1}.ptx:hover{color:var(--bad)}
 .dot{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:7px;vertical-align:1px}
 .scrim{display:none}
 
@@ -81,21 +75,15 @@ main{min-width:0;padding:16px 24px 72px}
 .tile .n{font-family:var(--f-mono);font-size:24px;font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.2;margin:2px 0}
 .tile .n small{font-size:14px;color:var(--muted)}
 .tile .l{font-size:12px;color:var(--muted)}.tile .s{font-size:11px;color:var(--muted)}
-.legend{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);align-items:center}
 .pill{display:inline-flex;align-items:center;font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap}
 .chip{display:inline-block;font-size:11px;padding:1px 7px;border-radius:4px;background:var(--surface2);color:var(--muted);white-space:nowrap}
-.chipBtn{border:0;cursor:pointer}.chipBtn:hover{color:var(--accent)}
+.pillBtn{border:0;cursor:pointer;background:var(--accent-soft);color:var(--accent);font:inherit;font-size:12px;font-weight:700;padding:3px 10px}.pillBtn:hover{background:var(--accent);color:var(--surface)}
 .chips{display:flex;flex-wrap:wrap;gap:4px}
 .lnk{background:none;border:0;color:var(--accent);font-size:12px;font-weight:600;cursor:pointer;padding:2px 4px;white-space:nowrap}.lnk:hover{text-decoration:underline}
 
 /* 팀 막대 */
-.hbars{display:flex;flex-direction:column;gap:2px}
-.hbr{display:grid;grid-template-columns:96px minmax(0,1fr) 36px;gap:10px;align-items:center;background:none;border:0;padding:6px 4px;border-radius:6px;cursor:pointer;text-align:left;font-size:13px}
-.hbr:hover{background:var(--surface2)}
-.hbn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hbt{display:flex;height:14px;border-radius:3px;overflow:hidden;background:var(--surface2)}
 .hbt i{display:block;height:100%}
-.hbr b{text-align:right;font-weight:500;color:var(--ink)}
 
 /* 추이 차트 */
 .fig{position:relative;min-height:240px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
@@ -116,7 +104,6 @@ main{min-width:0;padding:16px 24px 72px}
 .tl{display:flex;align-items:center;gap:8px;background:none;border:0;padding:0;cursor:pointer;text-align:left;font-size:14.5px;min-width:0}
 .tl:hover .tt2{text-decoration:underline;text-underline-offset:3px}
 .tt2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
-.ctag{flex:none;display:inline-block;border:1px solid;background:var(--surface);font-size:11.5px;padding:0 9px;border-radius:3px;font-weight:600}
 .clip{flex:none;font-size:10.5px;font-weight:600;padding:0 5px;border-radius:4px;background:var(--surface2);color:var(--muted)}
 .nb{flex:none;display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;background:var(--hot);color:#fff;font-size:9px;font-weight:700}
 .dtw{overflow-x:auto;margin:0 -4px}
@@ -137,8 +124,6 @@ main{min-width:0;padding:16px 24px 72px}
 .dcell:hover{background:var(--accent);color:var(--surface)}
 .dz{color:var(--line)}
 .bempty{padding:28px 10px;text-align:center;color:var(--muted);border-bottom:1px solid var(--line)}
-.empty{border:1px dashed var(--line);border-radius:10px;padding:26px 20px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px}
-.empty p{margin:0;color:var(--muted)}.empty .ei{width:36px;height:36px;border-radius:10px;border:2px dashed var(--line)}
 .foot{margin-top:18px}
 
 /* 버튼·폼 */

@@ -2,21 +2,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import type { Category, Item } from "@/lib/types";
+import type { Item } from "@/lib/types";
 import TrendChart from "./TrendChart";
 import ThemeToggle from "./ThemeToggle";
 
-const PAL = ["#0E6E66", "#C2410C", "#1D5FD6", "#6B4FA0", "#8C5900", "#B42318", "#1F7A3E", "#5E6A7B"];
 const BUCKET = "attachments";
 const MAX_FILE = 50 * 1024 * 1024;
-const VIEWS = { home: "대시보드", list: "전체 보관함", mine: "내 산출물" } as const;
+const VIEWS = { home: "대시보드", list: "전체 목록" } as const;
+const SITE = "부서별 AI 자동화 모음";
 type View = keyof typeof VIEWS;
 type Sort = "new" | "old" | "title" | "team";
 type Me = { id: string; email: string };
 
-// me: 등록·수정할 수 있는 로그인 구성원. 없으면 둘러보기(읽기 전용) 모드입니다.
-// teamList: 부서 목록(DB teams 표의 순서). 카테고리 안을 이 순서로 나눕니다.
-type Props = { items: Item[]; categories: Category[]; teamList: string[]; me: Me | null; signedIn: boolean; isAdmin: boolean; loadError: string };
+// me: 회사 계정으로 로그인한 구성원(없으면 로그인 없이 이용 중).
+// teamList: 부서 목록(DB teams 표의 순서).
+type Props = { items: Item[]; teamList: string[]; me: Me | null; signedIn: boolean; isAdmin: boolean; loadError: string };
 
 const subscribeHash = (cb: () => void) => {
   window.addEventListener("hashchange", cb);
@@ -26,7 +26,7 @@ const hashView = (): View => {
   const h = window.location.hash.slice(1);
   return h in VIEWS ? (h as View) : "home";
 };
-// 로그인 없이 등록한 산출물의 수정 열쇠를 이 브라우저에 보관합니다. { 산출물id: 열쇠 }
+// 로그인 없이 등록한 자동화의 수정 열쇠를 이 브라우저에 보관합니다. { 자동화id: 열쇠 }
 const KEYS = "aiArchive.keys";
 const keysSnapshot = () => {
   try { return localStorage.getItem(KEYS) || "{}"; } catch { return "{}"; }
@@ -57,20 +57,17 @@ const md = (s: string) => {
 };
 const isToday = (s: string) => new Date(s).toDateString() === new Date().toDateString();
 
-export default function Dashboard({ items, categories, teamList, me, signedIn, isAdmin, loadError }: Props) {
+export default function Dashboard({ items, teamList, me, signedIn, isAdmin, loadError }: Props) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
   const [, startTransition] = useTransition();
   const refresh = useCallback(() => startTransition(() => router.refresh()), [router]);
 
-  // 주소 #home / #list / #mine 으로 화면을 기억
+  // 주소 #home / #list 로 화면을 기억
   const view = useSyncExternalStore(subscribeHash, hashView, () => "home" as View);
   const myId = me?.id ?? "";
   const keysRaw = useSyncExternalStore(subscribeKeys, keysSnapshot, () => "{}");
   const myKeys = useMemo(() => parseKeys(keysRaw), [keysRaw]);
-  // 내 산출물: 로그인해서 올린 것 + 이 브라우저에서 로그인 없이 올린 것
-  const isMine = useCallback((i: Item) => (myId !== "" && i.author_id === myId) || Boolean(myKeys[i.id]), [myId, myKeys]);
-  const [cat, setCat] = useState("");
   const [team, setTeam] = useState("");
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<Sort>("new");
@@ -78,8 +75,6 @@ export default function Dashboard({ items, categories, teamList, me, signedIn, i
   const [editing, setEditing] = useState<Item | null | undefined>(undefined);
   const [toast, setToast] = useState("");
   const [lnbOpen, setLnbOpen] = useState(false);
-  const [catForm, setCatForm] = useState(false);
-  const [newCat, setNewCat] = useState("");
 
   const go = (v: View) => {
     if (window.location.hash !== "#" + v) {
@@ -95,27 +90,9 @@ export default function Dashboard({ items, categories, teamList, me, signedIn, i
     return () => clearTimeout(t);
   }, [toast]);
 
-  const allCats = useMemo(() => {
-    const s = categories.map((c) => c.name);
-    for (const it of items) if (!s.includes(it.category)) s.push(it.category);
-    return s;
-  }, [categories, items]);
-  const color = (c: string) => {
-    const i = allCats.indexOf(c);
-    return i < 0 ? "var(--muted)" : PAL[i % PAL.length];
-  };
-  const catCount = useMemo(() => {
-    const m: Record<string, number> = {};
-    for (const i of items) m[i.category] = (m[i.category] || 0) + 1;
-    return m;
-  }, [items]);
   const teamRows = useMemo(() => {
-    const by: Record<string, { n: number; c: Record<string, number> }> = {};
-    for (const it of items) {
-      const t = (by[it.team] ??= { n: 0, c: {} });
-      t.n++;
-      t.c[it.category] = (t.c[it.category] || 0) + 1;
-    }
+    const by: Record<string, { n: number }> = {};
+    for (const it of items) (by[it.team] ??= { n: 0 }).n++;
     return Object.entries(by).sort((a, b) => b[1].n - a[1].n || ko(a[0], b[0]));
   }, [items]);
   // 정해 둔 부서 순서 + (혹시 있으면) 목록에 없는 옛 부서
@@ -127,16 +104,13 @@ export default function Dashboard({ items, categories, teamList, me, signedIn, i
   const now = new Date();
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
   const thisMonth = items.filter((i) => new Date(i.created_at).getTime() >= monthStart).length;
-  const mineCount = items.filter(isMine).length;
 
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
     const v = items.filter(
       (i) =>
-        (view !== "mine" || isMine(i)) &&
         (!team || i.team === team) &&
-        (!cat || i.category === cat) &&
-        (!s || [i.title, i.description, i.team, i.category, who(i), ...i.tags].join(" ").toLowerCase().includes(s)),
+        (!s || [i.title, i.description, i.team, who(i), ...i.tags].join(" ").toLowerCase().includes(s)),
     );
     const cmp: Record<Sort, (a: Item, b: Item) => number> = {
       new: (a, b) => b.created_at.localeCompare(a.created_at),
@@ -145,28 +119,16 @@ export default function Dashboard({ items, categories, teamList, me, signedIn, i
       team: (a, b) => ko(a.team, b.team) || b.created_at.localeCompare(a.created_at),
     };
     return v.sort(cmp[sort]);
-  }, [items, view, isMine, team, cat, q, sort]);
+  }, [items, team, q, sort]);
 
   const open = items.find((i) => i.id === openId) ?? null;
   // 로그인 권한(작성자·관리자)으로 바로 고칠 수 있는지. 아니면 브라우저의 열쇠로 고칩니다.
   const direct = (i: Item) => Boolean(me) && (isAdmin || i.author_id === myId);
   const canEdit = (i: Item) => direct(i) || Boolean(myKeys[i.id]);
   const startAdd = () => setEditing(null);
-  const pickCat = (c: string) => {
-    setCat(c);
-    if (view === "home") go("list");
-    setLnbOpen(false);
-  };
-  const pickCatTeam = (c: string, t: string) => {
-    setCat(c);
-    setTeam(t);
-    if (view === "home") go("list");
-    setLnbOpen(false);
-  };
   const pickTeam = (t: string) => {
-    setTeam(team === t ? "" : t);
-    if (view === "home") go("list");
-    setLnbOpen(false);
+    setTeam(t);
+    go("list");
   };
 
   async function openFile(it: Item) {
@@ -189,27 +151,7 @@ export default function Dashboard({ items, categories, teamList, me, signedIn, i
     setToast(`“${it.title}”을(를) 삭제했습니다.`);
     refresh();
   }
-  async function addCategory(e: React.FormEvent) {
-    e.preventDefault();
-    const name = newCat.trim().slice(0, 20);
-    if (!name) return;
-    if (allCats.includes(name)) return setToast("이미 있는 카테고리입니다.");
-    const { error } = await supabase.from("categories").insert({ name, sort: 100 + allCats.length });
-    if (error) return setToast("카테고리를 추가하지 못했습니다: " + error.message);
-    setNewCat("");
-    setCatForm(false);
-    setToast(`“${name}” 카테고리를 추가했습니다.`);
-    refresh();
-  }
-  async function removeCategory(name: string) {
-    const { error } = await supabase.from("categories").delete().eq("name", name);
-    if (error) return setToast("카테고리를 지우지 못했습니다: " + error.message);
-    if (cat === name) setCat("");
-    setToast(`“${name}” 카테고리를 지웠습니다.`);
-    refresh();
-  }
-
-  const filterLabel = [cat, team].filter(Boolean).join(" · ");
+  const filterLabel = team;
 
   return (
     <div className={lnbOpen ? "drawerOpen" : ""}>
@@ -225,7 +167,7 @@ export default function Dashboard({ items, categories, teamList, me, signedIn, i
           ))}
         </nav>
         <div className="gright">
-          <button className="gadd" onClick={startAdd}>+ <span className="gl">산출물 </span>등록</button>
+          <button className="gadd" onClick={startAdd}>+ <span className="gl">자동화 </span>등록</button>
           <ThemeToggle />
           {me && <span className="me"><b>{me.email.split("@")[0]}</b>{isAdmin ? " · 관리자" : ""}</span>}
           {signedIn ? (
@@ -237,8 +179,8 @@ export default function Dashboard({ items, categories, teamList, me, signedIn, i
       </header>
 
       <div className="shell">
-        <aside className="lnb" aria-label="카테고리와 팀">
-          <div className="lnb-h"><b>AI 산출물 보관함</b><span className="cnt">{items.length}</span></div>
+        <aside className="lnb" aria-label="메뉴">
+          <div className="lnb-h"><b>{SITE}</b><span className="cnt">{items.length}</span></div>
           <input
             className="search"
             type="search"
@@ -247,30 +189,11 @@ export default function Dashboard({ items, categories, teamList, me, signedIn, i
             placeholder="제목·설명·태그·등록자 검색"
             aria-label="검색"
           />
-          <div className="sblk mgblk">
-            <div className="mghd">
-              <span>카테고리</span>
-              <button className="mgplus" title="카테고리 추가" aria-label="카테고리 추가" onClick={() => setCatForm((v) => !v)}>+</button>
-            </div>
-            {catForm && (
-              <form className="mgadd" onSubmit={addCategory}>
-                <input type="text" autoFocus value={newCat} onChange={(e) => setNewCat(e.target.value)} maxLength={20} placeholder="새 카테고리 이름" aria-label="새 카테고리 이름" />
-                <button className="btn sm">추가</button>
-              </form>
-            )}
-            <button className={"sitem" + (cat === "" ? " on" : "")} onClick={() => pickCat("")}>
-              <span className="sl">전체</span><span className="cnt">{items.length}</span>
-            </button>
-            {allCats.map((c) => (
-              <div key={c} className="srow">
-                <button className={"sitem" + (cat === c ? " on" : "")} onClick={() => pickCat(c)}>
-                  <span className="sl"><i className="dot" style={{ background: color(c) }} />{c}</span>
-                  <span className="cnt">{catCount[c] || 0}</span>
-                </button>
-                {isAdmin && !catCount[c] && (
-                  <button className="ptx" title="카테고리 삭제" aria-label={`${c} 카테고리 삭제`} onClick={() => removeCategory(c)}>×</button>
-                )}
-              </div>
+          <div className="sblk">
+            {(Object.keys(VIEWS) as View[]).map((v) => (
+              <button key={v} className={"sitem" + (view === v ? " on" : "")} onClick={() => { if (v === "list") setTeam(""); go(v); }}>
+                <span className="sl">{VIEWS[v]}</span>{v === "list" && <span className="cnt">{items.length}</span>}
+              </button>
             ))}
           </div>
         </aside>
@@ -279,33 +202,24 @@ export default function Dashboard({ items, categories, teamList, me, signedIn, i
         <main>
           <div className="crumb">
             <a href="#home">아이센스</a><span aria-hidden="true">›</span>
-            <a href="#home">AI 산출물 보관함</a><span aria-hidden="true">›</span>
+            <a href="#home">{SITE}</a><span aria-hidden="true">›</span>
             <span>{VIEWS[view]}</span>
             {filterLabel && view !== "home" && (<><span aria-hidden="true">›</span><span>{filterLabel}</span></>)}
           </div>
           <div className="ptitle">
-            <h1>{view === "home" ? "AI 산출물 보관함" : VIEWS[view]}</h1>
-            <span className="muted">각 부서가 AI로 만든 산출물과 아티팩트를 한곳에 모아 두고 찾아봅니다.</span>
+            <h1>{view === "home" ? SITE : VIEWS[view]}</h1>
+            <span className="muted">각 부서가 AI로 자동화한 업무를 한곳에 모아 두고 찾아봅니다.</span>
           </div>
           {loadError && <div className="wnote warn">{loadError}</div>}
 
           {view === "home" ? (
             <div className="stack">
               <div className="tiles">
-                <Tile n={items.length} unit="건" l="전체 산출물" s={`카테고리 ${allCats.length}개`} />
+                <Tile n={items.length} unit="건" l="전체 자동화" s={`부서 ${teamsAZ.length}곳`} />
                 <Tile n={thisMonth} unit="건" l={`${now.getMonth() + 1}월 등록`} s="이번 달 1일부터" />
-                <Tile n={teamRows.length} unit="개" l="등록한 부서" s={teamRows[0] ? `최다 ${teamRows[0][0]}` : "아직 없음"} />
-                <Tile n={mineCount} unit="건" l="내가 등록" s={me ? "수정·삭제 가능" : "이 브라우저에서 수정·삭제 가능"} />
+                <Tile n={teamRows.length} unit="곳" l="등록한 부서" s={teamRows[0] ? `최다 ${teamRows[0][0]}` : "아직 없음"} />
               </div>
-              <DeptTable
-                teams={teamsAZ}
-                cats={allCats}
-                items={items}
-                color={color}
-                onCell={pickCatTeam}
-                onTeam={(t) => { setCat(""); pickTeam(t); }}
-                onCat={pickCat}
-              />
+              <DeptTable teams={teamsAZ} items={items} monthStart={monthStart} onTeam={pickTeam} />
               <section className="panel">
                 <div className="ph"><h2>최근 12주 등록 추이</h2><span className="muted sm">주 단위 · 월요일 시작</span></div>
                 <TrendChart dates={items.map((i) => i.created_at)} />
@@ -314,21 +228,19 @@ export default function Dashboard({ items, categories, teamList, me, signedIn, i
                 title="최근 등록"
                 items={[...items].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 8)}
                 total={items.length}
-                color={color}
                 onOpen={setOpenId}
-                right={<button className="btn ghost sm" onClick={() => go("list")}>전체 보기</button>}
+                right={<button className="btn ghost sm" onClick={() => { setTeam(""); go("list"); }}>전체 보기</button>}
               />
             </div>
           ) : (
             <Board
               title={VIEWS[view] + (filterLabel ? ` · ${filterLabel}` : "")}
               items={filtered}
-              total={view === "mine" ? mineCount : items.length}
-              color={color}
+              total={items.length}
               onOpen={setOpenId}
               right={
                 <>
-                  {(cat || team || q) && <button className="lnk" onClick={() => { setCat(""); setTeam(""); setQ(""); }}>필터 지우기</button>}
+                  {(team || q) && <button className="lnk" onClick={() => { setTeam(""); setQ(""); }}>필터 지우기</button>}
                   <select value={team} onChange={(e) => setTeam(e.target.value)} aria-label="부서">
                     <option value="">모든 부서</option>
                     {teamsAZ.map((t) => <option key={t}>{t}</option>)}
@@ -342,14 +254,12 @@ export default function Dashboard({ items, categories, teamList, me, signedIn, i
               }
               emptyText={
                 items.length === 0
-                  ? "아직 등록된 산출물이 없습니다. 오른쪽 위 “+ 산출물 등록”으로 첫 산출물을 올려 주세요."
-                  : view === "mine" && mineCount === 0
-                    ? "내가 등록한 산출물이 아직 없습니다."
-                    : "조건에 맞는 산출물이 없습니다. 필터를 바꿔 보세요."
+                  ? "아직 등록된 자동화가 없습니다. 오른쪽 위 “+ 자동화 등록”으로 첫 자동화를 올려 주세요."
+                  : "조건에 맞는 자동화가 없습니다. 필터를 바꿔 보세요."
               }
             />
           )}
-          <p className="muted sm foot">로그인 없이 누구나 보고 등록할 수 있습니다. 로그인 없이 올린 산출물은 등록한 브라우저에서만 수정·삭제할 수 있고, 다른 기기에서 고쳐야 하면 관리자에게 요청하세요.</p>
+          <p className="muted sm foot">로그인 없이 누구나 보고 등록할 수 있습니다. 로그인 없이 올린 자동화는 등록한 브라우저에서만 수정·삭제할 수 있고, 다른 기기에서 고쳐야 하면 관리자에게 요청하세요.</p>
         </main>
       </div>
 
@@ -357,7 +267,6 @@ export default function Dashboard({ items, categories, teamList, me, signedIn, i
         <DetailDrawer
           key={open.id}
           item={open}
-          color={color(open.category)}
           canEdit={canEdit(open)}
           onClose={() => setOpenId(null)}
           onEdit={() => setEditing(open)}
@@ -369,9 +278,8 @@ export default function Dashboard({ items, categories, teamList, me, signedIn, i
       {editing !== undefined && (
         <ItemModal
           item={editing}
-          categories={allCats}
-          teams={teamsAZ}
-          defaultCat={cat}
+          teams={teamList}
+          defaultTeam={team}
           me={me}
           direct={editing ? direct(editing) : Boolean(me)}
           editKey={editing ? myKeys[editing.id] : undefined}
@@ -384,59 +292,48 @@ export default function Dashboard({ items, categories, teamList, me, signedIn, i
   );
 }
 
-// 대시보드 전용: 부서(행) × 카테고리(열) 현황표. 칸을 누르면 그 목록으로 이동합니다.
+// 대시보드 전용: 부서별 현황표. 부서 이름이나 숫자를 누르면 그 부서 목록으로 이동합니다.
 function DeptTable({
-  teams, cats, items, color, onCell, onTeam, onCat,
+  teams, items, monthStart, onTeam,
 }: {
-  teams: string[]; cats: string[]; items: Item[]; color: (c: string) => string;
-  onCell: (c: string, t: string) => void; onTeam: (t: string) => void; onCat: (c: string) => void;
+  teams: string[]; items: Item[]; monthStart: number; onTeam: (t: string) => void;
 }) {
-  const n: Record<string, Record<string, number>> = {};
-  const byCat: Record<string, number> = {};
+  const st: Record<string, { n: number; month: number; last: string }> = {};
   for (const i of items) {
-    (n[i.team] ??= {})[i.category] = (n[i.team]?.[i.category] || 0) + 1;
-    byCat[i.category] = (byCat[i.category] || 0) + 1;
+    const r = (st[i.team] ??= { n: 0, month: 0, last: "" });
+    r.n++;
+    if (new Date(i.created_at).getTime() >= monthStart) r.month++;
+    if (i.created_at > r.last) r.last = i.created_at;
   }
-  const rowTotal = (t: string) => cats.reduce((s, c) => s + (n[t]?.[c] || 0), 0);
-  const max = Math.max(1, ...teams.map(rowTotal));
+  const max = Math.max(1, ...teams.map((t) => st[t]?.n || 0));
+  const monthTotal = teams.reduce((s, t) => s + (st[t]?.month || 0), 0);
   return (
     <section className="panel">
-      <div className="ph"><h2>부서별 현황</h2><span className="muted sm">숫자를 누르면 그 부서·카테고리 목록으로</span></div>
+      <div className="ph"><h2>부서별 현황</h2><span className="muted sm">부서나 숫자를 누르면 그 부서 목록으로</span></div>
       <div className="dtw">
         <table className="dt">
           <thead>
             <tr>
               <th scope="col">부서</th>
-              {cats.map((c) => (
-                <th key={c} scope="col">
-                  <button className="dth" onClick={() => onCat(c)}><i className="dot" style={{ background: color(c) }} />{c}</button>
-                </th>
-              ))}
-              <th scope="col">합계</th>
+              <th scope="col">등록</th>
+              <th scope="col">이번 달</th>
+              <th scope="col">최근 등록</th>
               <th scope="col" className="dbar-h">비중</th>
             </tr>
           </thead>
           <tbody>
             {teams.map((t) => {
-              const tot = rowTotal(t);
+              const r = st[t];
               return (
-                <tr key={t} className={tot ? "" : "zero"}>
+                <tr key={t} className={r ? "" : "zero"}>
                   <th scope="row"><button className="dth" onClick={() => onTeam(t)}>{t}</button></th>
-                  {cats.map((c) => {
-                    const v = n[t]?.[c] || 0;
-                    return (
-                      <td key={c} className="num">
-                        {v ? <button className="dcell" onClick={() => onCell(c, t)} aria-label={`${t} ${c} ${v}건`}>{v}</button> : <span className="dz">–</span>}
-                      </td>
-                    );
-                  })}
-                  <td className="num tot">{tot}</td>
+                  <td className="num">
+                    {r ? <button className="dcell" onClick={() => onTeam(t)} aria-label={`${t} ${r.n}건`}>{r.n}</button> : <span className="dz">0</span>}
+                  </td>
+                  <td className="num">{r?.month ? r.month : <span className="dz">–</span>}</td>
+                  <td className="num">{r ? ymd(r.last) : <span className="dz">–</span>}</td>
                   <td className="dbar">
-                    <span className="hbt" style={{ width: `${(tot / max) * 100}%` }}>
-                      {cats.filter((c) => n[t]?.[c]).map((c) => (
-                        <i key={c} title={`${c} ${n[t][c]}건`} style={{ width: `${(n[t][c] / tot) * 100}%`, background: color(c) }} />
-                      ))}
-                    </span>
+                    {r && <span className="hbt" style={{ width: `${(r.n / max) * 100}%` }}><i style={{ width: "100%", background: "var(--accent)" }} /></span>}
                   </td>
                 </tr>
               );
@@ -445,8 +342,9 @@ function DeptTable({
           <tfoot>
             <tr>
               <th scope="row">합계</th>
-              {cats.map((c) => <td key={c} className="num">{byCat[c] || 0}</td>)}
               <td className="num tot">{items.length}</td>
+              <td className="num">{monthTotal}</td>
+              <td />
               <td />
             </tr>
           </tfoot>
@@ -466,11 +364,10 @@ function Tile({ n, unit, l, s }: { n: number; unit: string; l: string; s: string
   );
 }
 
-function Row({ i, color, onOpen }: { i: Item; color: (c: string) => string; onOpen: (id: string) => void }) {
+function Row({ i, onOpen }: { i: Item; onOpen: (id: string) => void }) {
   return (
     <div className="brow">
       <button className="tl" onClick={() => onOpen(i.id)}>
-        <span className="ctag" style={{ color: color(i.category), borderColor: color(i.category) }}>{i.category}</span>
         <span className="tt2">{i.title}</span>
         {i.file_path && <span className="clip">첨부</span>}
         {isToday(i.created_at) && <span className="nb" title="오늘 등록">N</span>}
@@ -485,9 +382,9 @@ function Row({ i, color, onOpen }: { i: Item; color: (c: string) => string; onOp
 }
 
 function Board({
-  title, items, total, color, onOpen, right, emptyText,
+  title, items, total, onOpen, right, emptyText,
 }: {
-  title: string; items: Item[]; total: number; color: (c: string) => string;
+  title: string; items: Item[]; total: number;
   onOpen: (id: string) => void; right?: React.ReactNode; emptyText?: string;
 }) {
   return (
@@ -500,18 +397,18 @@ function Board({
         <span>제목</span><span>부서</span><span>등록자</span><span>등록일</span>
       </div>
       {items.length === 0 ? (
-        <div className="bempty">{emptyText ?? "아직 등록된 산출물이 없습니다."}</div>
+        <div className="bempty">{emptyText ?? "아직 등록된 자동화가 없습니다."}</div>
       ) : (
-        items.map((i) => <Row key={i.id} i={i} color={color} onOpen={onOpen} />)
+        items.map((i) => <Row key={i.id} i={i} onOpen={onOpen} />)
       )}
     </section>
   );
 }
 
 function DetailDrawer({
-  item, color, canEdit, onClose, onEdit, onDelete, onFile, onTeam,
+  item, canEdit, onClose, onEdit, onDelete, onFile, onTeam,
 }: {
-  item: Item; color: string; canEdit: boolean;
+  item: Item; canEdit: boolean;
   onClose: () => void; onEdit: () => void; onDelete: () => void; onFile: () => void; onTeam: () => void;
 }) {
   const [armed, setArmed] = useState(false);
@@ -532,8 +429,7 @@ function DetailDrawer({
       <aside className="drawer" role="dialog" aria-modal="true" aria-label={item.title}>
         <div className="dw-h">
           <div className="dw-top">
-            <span className="pill" style={{ background: "color-mix(in srgb," + color + " 14%, transparent)", color }}>{item.category}</span>
-            <button className="chip chipBtn" onClick={onTeam}>{item.team}</button>
+            <button className="pill pillBtn" onClick={onTeam} title="이 부서 목록 보기">{item.team}</button>
             <button className="dw-x" onClick={onClose} aria-label="닫기">✕</button>
           </div>
           <h2>{item.title}</h2>
@@ -579,9 +475,9 @@ function DetailDrawer({
 }
 
 function ItemModal({
-  item, categories, teams, defaultCat, me, direct, editKey, onClose, onSaved,
+  item, teams, defaultTeam, me, direct, editKey, onClose, onSaved,
 }: {
-  item: Item | null; categories: string[]; teams: string[]; defaultCat: string; me: Me | null;
+  item: Item | null; teams: string[]; defaultTeam: string; me: Me | null;
   direct: boolean; editKey?: string;
   onClose: () => void; onSaved: (msg: string) => void;
 }) {
@@ -590,10 +486,10 @@ function ItemModal({
   const [title, setTitle] = useState(item?.title ?? "");
   const [team, setTeam] = useState(() => {
     if (item) return item.team;
+    if (teams.includes(defaultTeam)) return defaultTeam;
     const last = read("aiArchive.team");
     return teams.includes(last) ? last : "";
   });
-  const [category, setCategory] = useState(item?.category ?? (defaultCat || categories[0] || ""));
   const [url, setUrl] = useState(item?.url ?? "");
   const [desc, setDesc] = useState(item?.description ?? "");
   const [tags, setTags] = useState(item?.tags.join(", ") ?? "");
@@ -616,7 +512,6 @@ function ItemModal({
     const t = title.trim(), tm = team.trim(), u = url.trim();
     if (!t) return setErr("제목을 입력해 주세요.");
     if (!tm) return setErr("부서를 고르세요.");
-    if (!category) return setErr("카테고리를 고르세요.");
     if (u && !/^https:\/\/\S+$/i.test(u)) return setErr("링크는 https:// 로 시작해야 합니다.");
     if (!direct && !author.trim()) return setErr("등록자 이름을 입력해 주세요.");
     if (file && file.size > MAX_FILE) return setErr("파일이 50MB를 넘습니다.");
@@ -635,7 +530,7 @@ function ItemModal({
       file_name = file.name.slice(0, 200);
     }
     const row = {
-      title: t, team: tm, category, url: u || null, description: desc.trim() || null,
+      title: t, team: tm, url: u || null, description: desc.trim() || null,
       tags: tags.split(",").map((x) => x.trim()).filter(Boolean).slice(0, 10),
       author_name: author.trim().slice(0, 40) || null, file_path, file_name,
     };
@@ -670,27 +565,24 @@ function ItemModal({
       <div className="mdl-scrim" onClick={() => !busy && onClose()} />
       <form className="mdl" role="dialog" aria-modal="true" aria-labelledby="mdl-t" onSubmit={save} noValidate>
         <div className="mdl-h">
-          <div><h2 id="mdl-t">{item ? "산출물 수정" : "산출물 등록"}</h2><div className="mdl-sub">* 표시는 필수 항목입니다.</div></div>
+          <div><h2 id="mdl-t">{item ? "자동화 수정" : "자동화 등록"}</h2><div className="mdl-sub">* 표시는 필수 항목입니다.</div></div>
           <button type="button" className="dw-x" onClick={onClose} aria-label="닫기">✕</button>
         </div>
         <div className="mdl-b">
-          <label className="fld full"><span>제목 *</span><input type="text" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} autoFocus /></label>
           <div className="fgrid">
+            <label className="fld"><span>제목 *</span><input type="text" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} autoFocus placeholder="예: 주간 매출 보고서 자동 작성" /></label>
             <label className="fld"><span>부서 *</span>
               <select value={team} onChange={(e) => setTeam(e.target.value)}>
                 <option value="">부서를 고르세요</option>
                 {teams.map((t) => <option key={t}>{t}</option>)}
               </select>
             </label>
-            <label className="fld"><span>카테고리 *</span>
-              <select value={category} onChange={(e) => setCategory(e.target.value)}>{categories.map((c) => <option key={c}>{c}</option>)}</select>
-            </label>
           </div>
 
           <label className="fld"><span>링크</span><input type="url" inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" maxLength={2000} /></label>
-          <label className="fld"><span>설명</span><textarea rows={4} value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={2000} placeholder="무엇을 만들었고 어디에 쓰는지" /></label>
+          <label className="fld"><span>설명</span><textarea rows={4} value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={2000} placeholder="어떤 업무를 어떻게 자동화했고, 얼마나 시간이 줄었는지" /></label>
           <div className="fgrid">
-            <label className="fld"><span>태그 (쉼표로 구분)</span><input type="text" value={tags} onChange={(e) => setTags(e.target.value)} maxLength={300} placeholder="보고서, 자동화" /></label>
+            <label className="fld"><span>태그 (쉼표로 구분)</span><input type="text" value={tags} onChange={(e) => setTags(e.target.value)} maxLength={300} placeholder="보고서, 엑셀" /></label>
             <label className="fld"><span>등록자 이름{direct ? "" : " *"}</span><input type="text" value={author} onChange={(e) => setAuthor(e.target.value)} maxLength={40} placeholder={me ? me.email.split("@")[0] : "예: 홍길동"} /></label>
           </div>
           <label className="fld"><span>파일 첨부 (50MB까지)</span><input type="file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>

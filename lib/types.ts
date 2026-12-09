@@ -2,7 +2,6 @@ export type Item = {
   id: string;
   title: string;
   team: string;
-  category: string;
   url: string | null;
   description: string | null;
   tags: string[];
@@ -13,4 +12,3 @@ export type Item = {
   author_email: string | null;
   created_at: string;
 };
-export type Category = { name: string; sort: number };
