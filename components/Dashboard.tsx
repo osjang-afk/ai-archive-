@@ -14,7 +14,8 @@ type Sort = "new" | "old" | "title" | "team";
 type Me = { id: string; email: string };
 
 // me: 등록·수정할 수 있는 로그인 구성원. 없으면 둘러보기(읽기 전용) 모드입니다.
-type Props = { items: Item[]; categories: Category[]; me: Me | null; signedIn: boolean; isAdmin: boolean; loadError: string };
+// teamList: 부서 목록(DB teams 표의 순서). 카테고리 안을 이 순서로 나눕니다.
+type Props = { items: Item[]; categories: Category[]; teamList: string[]; me: Me | null; signedIn: boolean; isAdmin: boolean; loadError: string };
 
 const subscribeHash = (cb: () => void) => {
   window.addEventListener("hashchange", cb);
@@ -55,7 +56,7 @@ const md = (s: string) => {
 };
 const isToday = (s: string) => new Date(s).toDateString() === new Date().toDateString();
 
-export default function Dashboard({ items, categories, me, signedIn, isAdmin, loadError }: Props) {
+export default function Dashboard({ items, categories, teamList, me, signedIn, isAdmin, loadError }: Props) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
   const [, startTransition] = useTransition();
@@ -72,6 +73,7 @@ export default function Dashboard({ items, categories, me, signedIn, isAdmin, lo
   const [team, setTeam] = useState("");
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<Sort>("new");
+  const [grouped, setGrouped] = useState(true); // 카테고리 → 팀별로 나눠 보기
   const [openId, setOpenId] = useState<string | null>(null);
   const [editing, setEditing] = useState<Item | null | undefined>(undefined);
   const [toast, setToast] = useState("");
@@ -107,6 +109,18 @@ export default function Dashboard({ items, categories, me, signedIn, isAdmin, lo
     for (const i of items) m[i.category] = (m[i.category] || 0) + 1;
     return m;
   }, [items]);
+  // 카테고리 안의 부서별 건수 (정해 둔 부서 순서, 0건 포함)
+  const catTeams = useMemo(() => {
+    const m: Record<string, Record<string, number>> = {};
+    for (const it of items) {
+      const t = (m[it.category] ??= {});
+      t[it.team] = (t[it.team] || 0) + 1;
+    }
+    const order = [...teamList, ...Object.values(m).flatMap(Object.keys).filter((t) => !teamList.includes(t))];
+    const out: Record<string, [string, number][]> = {};
+    for (const c of allCats) out[c] = [...new Set(order)].map((t) => [t, m[c]?.[t] || 0] as [string, number]);
+    return out;
+  }, [items, allCats, teamList]);
   const teamRows = useMemo(() => {
     const by: Record<string, { n: number; c: Record<string, number> }> = {};
     for (const it of items) {
@@ -116,7 +130,11 @@ export default function Dashboard({ items, categories, me, signedIn, isAdmin, lo
     }
     return Object.entries(by).sort((a, b) => b[1].n - a[1].n || ko(a[0], b[0]));
   }, [items]);
-  const teamsAZ = useMemo(() => teamRows.map(([t]) => t).sort(ko), [teamRows]);
+  // 정해 둔 부서 순서 + (혹시 있으면) 목록에 없는 옛 부서
+  const teamsAZ = useMemo(
+    () => [...teamList, ...teamRows.map(([t]) => t).filter((t) => !teamList.includes(t)).sort(ko)],
+    [teamList, teamRows],
+  );
 
   const now = new Date();
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
@@ -148,6 +166,12 @@ export default function Dashboard({ items, categories, me, signedIn, isAdmin, lo
   const startAdd = () => setEditing(null);
   const pickCat = (c: string) => {
     setCat(c);
+    if (view === "home") go("list");
+    setLnbOpen(false);
+  };
+  const pickCatTeam = (c: string, t: string) => {
+    setCat(c);
+    setTeam(cat === c && team === t ? "" : t);
     if (view === "home") go("list");
     setLnbOpen(false);
   };
@@ -250,22 +274,37 @@ export default function Dashboard({ items, categories, me, signedIn, isAdmin, lo
             </button>
             {allCats.map((c) => (
               <div key={c} className="srow">
-                <button className={"sitem" + (cat === c ? " on" : "")} onClick={() => pickCat(c)}>
-                  <span className="sl"><i className="dot" style={{ background: color(c) }} />{c}</span>
+                <button className={"sitem" + (cat === c ? " on" : "")} onClick={() => pickCat(c)} aria-expanded={cat === c}>
+                  <span className="sl">
+                    <span className="car" aria-hidden="true">{catTeams[c]?.length ? (cat === c ? "▾" : "▸") : ""}</span>
+                    <i className="dot" style={{ background: color(c) }} />{c}
+                  </span>
                   <span className="cnt">{catCount[c] || 0}</span>
                 </button>
                 {isAdmin && !catCount[c] && (
                   <button className="ptx" title="카테고리 삭제" aria-label={`${c} 카테고리 삭제`} onClick={() => removeCategory(c)}>×</button>
                 )}
               </div>
-            ))}
+            )).flatMap((row, idx) => {
+              // 고른 카테고리는 그 안의 팀을 펼쳐 보여 줍니다.
+              const c = allCats[idx];
+              const sub = cat === c && catTeams[c]?.length ? (
+                <div key={c + ":teams"} className="subt" role="group" aria-label={`${c} 팀`}>
+                  {catTeams[c].map(([t, n]) => (
+                    <button key={t} className={"sitem sub" + (team === t ? " on" : "") + (n ? "" : " zero")} onClick={() => pickCatTeam(c, t)}>
+                      <span className="sl">{t}</span><span className="cnt">{n}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : null;
+              return sub ? [row, sub] : [row];
+            })}
           </div>
           <div className="sblk">
-            <div className="sgrp"><span>팀</span><span>{teamsAZ.length}개 팀</span></div>
-            {teamsAZ.length === 0 && <p className="muted sm lnbEmpty">아직 등록한 팀이 없습니다.</p>}
+            <div className="sgrp"><span>부서</span><span>{teamsAZ.length}개 부서</span></div>
             {teamsAZ.map((t) => (
               <button key={t} className={"sitem" + (team === t ? " on" : "")} onClick={() => pickTeam(t)}>
-                <span className="sl">{t}</span><span className="cnt">{teamRows.find(([n]) => n === t)?.[1].n}</span>
+                <span className="sl">{t}</span><span className="cnt">{teamRows.find(([n]) => n === t)?.[1].n ?? 0}</span>
               </button>
             ))}
           </div>
@@ -281,7 +320,7 @@ export default function Dashboard({ items, categories, me, signedIn, isAdmin, lo
           </div>
           <div className="ptitle">
             <h1>{view === "home" ? "AI 산출물 보관함" : VIEWS[view]}</h1>
-            <span className="muted">각 팀이 AI로 만든 산출물과 아티팩트를 한곳에 모아 두고 찾아봅니다.</span>
+            <span className="muted">각 부서가 AI로 만든 산출물과 아티팩트를 한곳에 모아 두고 찾아봅니다.</span>
           </div>
           {loadError && <div className="wnote warn">{loadError}</div>}
 
@@ -290,12 +329,12 @@ export default function Dashboard({ items, categories, me, signedIn, isAdmin, lo
               <div className="tiles">
                 <Tile n={items.length} unit="건" l="전체 산출물" s={`카테고리 ${allCats.length}개`} />
                 <Tile n={thisMonth} unit="건" l={`${now.getMonth() + 1}월 등록`} s="이번 달 1일부터" />
-                <Tile n={teamRows.length} unit="팀" l="등록한 팀" s={teamRows[0] ? `최다 ${teamRows[0][0]}` : "아직 없음"} />
+                <Tile n={teamRows.length} unit="개" l="등록한 부서" s={teamRows[0] ? `최다 ${teamRows[0][0]}` : "아직 없음"} />
                 <Tile n={mineCount} unit="건" l="내가 등록" s={me ? "수정·삭제 가능" : "이 브라우저에서 수정·삭제 가능"} />
               </div>
               <div className="g2">
                 <section className="panel">
-                  <div className="ph"><h2>팀별 등록 현황</h2><span className="muted sm">막대를 누르면 그 팀 목록으로</span></div>
+                  <div className="ph"><h2>부서별 등록 현황</h2><span className="muted sm">막대를 누르면 그 부서 목록으로</span></div>
                   {teamRows.length === 0 ? (
                     <Empty text="아직 등록된 산출물이 없습니다." />
                   ) : (
@@ -335,19 +374,26 @@ export default function Dashboard({ items, categories, me, signedIn, isAdmin, lo
             <Board
               title={VIEWS[view] + (filterLabel ? ` · ${filterLabel}` : "")}
               items={filtered}
+              grouped={grouped}
+              catOrder={allCats}
+              teamOrder={teamsAZ}
+              fill={view !== "mine" && !team && !q ? (cat ? [cat] : allCats) : null}
               total={view === "mine" ? mineCount : items.length}
               color={color}
               onOpen={setOpenId}
               right={
                 <>
                   {(cat || team || q) && <button className="lnk" onClick={() => { setCat(""); setTeam(""); setQ(""); }}>필터 지우기</button>}
-                  <select value={team} onChange={(e) => setTeam(e.target.value)} aria-label="팀">
-                    <option value="">모든 팀</option>
+                  <select value={team} onChange={(e) => setTeam(e.target.value)} aria-label="부서">
+                    <option value="">모든 부서</option>
                     {teamsAZ.map((t) => <option key={t}>{t}</option>)}
+                  </select>
+                  <select value={grouped ? "g" : "f"} onChange={(e) => setGrouped(e.target.value === "g")} aria-label="보기 방식">
+                    <option value="g">부서별로 나눠 보기</option><option value="f">한 줄 목록</option>
                   </select>
                   <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="정렬">
                     <option value="new">최신순</option><option value="old">오래된 순</option>
-                    <option value="title">제목순</option><option value="team">팀순</option>
+                    <option value="title">제목순</option><option value="team">부서순</option>
                   </select>
                   <button className="btn sm" onClick={startAdd}>+ 등록</button>
                 </>
@@ -410,12 +456,53 @@ function Empty({ text }: { text: string }) {
   return <div className="empty"><div className="ei" /><p>{text}</p></div>;
 }
 
+function Row({ i, color, onOpen, showCat = true }: { i: Item; color: (c: string) => string; onOpen: (id: string) => void; showCat?: boolean }) {
+  return (
+    <div className="brow">
+      <button className="tl" onClick={() => onOpen(i.id)}>
+        {showCat && <span className="ctag" style={{ color: color(i.category), borderColor: color(i.category) }}>{i.category}</span>}
+        <span className="tt2">{i.title}</span>
+        {i.file_path && <span className="clip">첨부</span>}
+        {isToday(i.created_at) && <span className="nb" title="오늘 등록">N</span>}
+      </button>
+      <span className="bm">
+        <span>{i.team}</span>
+        <span>{who(i)}</span>
+        <span className="mono">{md(i.created_at)}</span>
+      </span>
+    </div>
+  );
+}
+
+// 카테고리 → 부서 순서로 나눈 묶음. 각 묶음 안의 순서는 받은 items 순서(정렬)를 따릅니다.
+// fill 에 카테고리를 주면 그 카테고리마다 모든 부서 칸을 (0건이어도) 보여 줍니다.
+function groupItems(items: Item[], catOrder: string[], teamOrder: string[], fill: string[] | null) {
+  const byCat = new Map<string, Map<string, Item[]>>();
+  for (const i of items) {
+    const teams = byCat.get(i.category) ?? byCat.set(i.category, new Map()).get(i.category)!;
+    (teams.get(i.team) ?? teams.set(i.team, []).get(i.team)!).push(i);
+  }
+  const rank = (list: string[], x: string) => { const k = list.indexOf(x); return k < 0 ? 1e9 : k; };
+  const cats = [...new Set([...(fill ?? []), ...byCat.keys()])]
+    .sort((a, b) => rank(catOrder, a) - rank(catOrder, b) || ko(a, b));
+  return cats.map((c) => {
+    const m = byCat.get(c) ?? new Map<string, Item[]>();
+    const teams = [...new Set([...(fill ? teamOrder : []), ...m.keys()])]
+      .sort((a, b) => rank(teamOrder, a) - rank(teamOrder, b) || ko(a, b));
+    return { c, teams: teams.map((t) => [t, m.get(t) ?? []] as [string, Item[]]) };
+  });
+}
+
 function Board({
-  title, items, total, color, onOpen, right, emptyText,
+  title, items, total, color, onOpen, right, emptyText, grouped = false, catOrder = [], teamOrder = [], fill = null,
 }: {
   title: string; items: Item[]; total: number; color: (c: string) => string;
   onOpen: (id: string) => void; right?: React.ReactNode; emptyText?: string;
+  grouped?: boolean; catOrder?: string[]; teamOrder?: string[]; fill?: string[] | null;
 }) {
+  const [closed, setClosed] = useState<Set<string>>(() => new Set());
+  const toggle = (k: string) =>
+    setClosed((prev) => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   return (
     <section className="board">
       <div className="bh">
@@ -423,26 +510,36 @@ function Board({
         <div className="bh-r tools">{right}</div>
       </div>
       <div className="brow bhead" aria-hidden="true">
-        <span>제목</span><span>팀</span><span>등록자</span><span>등록일</span>
+        <span>제목</span><span>부서</span><span>등록자</span><span>등록일</span>
       </div>
-      {items.length === 0 ? (
+      {items.length === 0 && !(grouped && fill) ? (
         <div className="bempty">{emptyText ?? "아직 등록된 산출물이 없습니다."}</div>
-      ) : (
-        items.map((i) => (
-          <div key={i.id} className="brow">
-            <button className="tl" onClick={() => onOpen(i.id)}>
-              <span className="ctag" style={{ color: color(i.category), borderColor: color(i.category) }}>{i.category}</span>
-              <span className="tt2">{i.title}</span>
-              {i.file_path && <span className="clip">첨부</span>}
-              {isToday(i.created_at) && <span className="nb" title="오늘 등록">N</span>}
-            </button>
-            <span className="bm">
-              <span>{i.team}</span>
-              <span>{who(i)}</span>
-              <span className="mono">{md(i.created_at)}</span>
-            </span>
+      ) : grouped ? (
+        groupItems(items, catOrder, teamOrder, fill).map(({ c, teams }) => (
+          <div key={c} className="gcat">
+            <div className="gcat-h" style={{ borderColor: color(c) }}>
+              <i className="dot" style={{ background: color(c) }} />
+              <b>{c}</b>
+              <span className="muted mono">{teams.reduce((n, [, v]) => n + v.length, 0)}건</span>
+            </div>
+            {teams.map(([t, list]) => {
+              const k = c + "\u0000" + t;
+              const open = !closed.has(k) && list.length > 0;
+              return (
+                <div key={t} className={"gteam" + (list.length ? "" : " zero")}>
+                  <button className="gteam-h" onClick={() => toggle(k)} aria-expanded={open} disabled={!list.length}>
+                    <span className="car" aria-hidden="true">{list.length ? (open ? "▾" : "▸") : ""}</span>
+                    <span className="gt">{t}</span>
+                    <span className="cnt">{list.length}</span>
+                  </button>
+                  {open && list.map((i) => <Row key={i.id} i={i} color={color} onOpen={onOpen} showCat={false} />)}
+                </div>
+              );
+            })}
           </div>
         ))
+      ) : (
+        items.map((i) => <Row key={i.id} i={i} color={color} onOpen={onOpen} />)
       )}
     </section>
   );
@@ -528,7 +625,11 @@ function ItemModal({
   const supabase = useMemo(() => createClient(), []);
   const read = (k: string) => { try { return localStorage.getItem(k) || ""; } catch { return ""; } };
   const [title, setTitle] = useState(item?.title ?? "");
-  const [team, setTeam] = useState(item?.team ?? read("aiArchive.team"));
+  const [team, setTeam] = useState(() => {
+    if (item) return item.team;
+    const last = read("aiArchive.team");
+    return teams.includes(last) ? last : "";
+  });
   const [category, setCategory] = useState(item?.category ?? (defaultCat || categories[0] || ""));
   const [url, setUrl] = useState(item?.url ?? "");
   const [desc, setDesc] = useState(item?.description ?? "");
@@ -551,7 +652,7 @@ function ItemModal({
     e.preventDefault();
     const t = title.trim(), tm = team.trim(), u = url.trim();
     if (!t) return setErr("제목을 입력해 주세요.");
-    if (!tm) return setErr("팀을 입력해 주세요.");
+    if (!tm) return setErr("부서를 고르세요.");
     if (!category) return setErr("카테고리를 고르세요.");
     if (u && !/^https:\/\/\S+$/i.test(u)) return setErr("링크는 https:// 로 시작해야 합니다.");
     if (!direct && !author.trim()) return setErr("등록자 이름을 입력해 주세요.");
@@ -612,12 +713,17 @@ function ItemModal({
         <div className="mdl-b">
           <label className="fld full"><span>제목 *</span><input type="text" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} autoFocus /></label>
           <div className="fgrid">
-            <label className="fld"><span>팀 *</span><input type="text" value={team} onChange={(e) => setTeam(e.target.value)} list="teamList" maxLength={60} placeholder="예: 품질관리팀" /></label>
+            <label className="fld"><span>부서 *</span>
+              <select value={team} onChange={(e) => setTeam(e.target.value)}>
+                <option value="">부서를 고르세요</option>
+                {teams.map((t) => <option key={t}>{t}</option>)}
+              </select>
+            </label>
             <label className="fld"><span>카테고리 *</span>
               <select value={category} onChange={(e) => setCategory(e.target.value)}>{categories.map((c) => <option key={c}>{c}</option>)}</select>
             </label>
           </div>
-          <datalist id="teamList">{teams.map((t) => <option key={t} value={t} />)}</datalist>
+
           <label className="fld"><span>링크</span><input type="url" inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" maxLength={2000} /></label>
           <label className="fld"><span>설명</span><textarea rows={4} value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={2000} placeholder="무엇을 만들었고 어디에 쓰는지" /></label>
           <div className="fgrid">

@@ -37,11 +37,22 @@ create table if not exists public.categories (
 insert into public.categories (name, sort) values ('AI산출물', 1), ('아티팩트', 2)
 on conflict (name) do nothing;
 
+-- 부서 (정해 둔 순서대로 카테고리 안을 나눕니다. 부서를 바꾸려면 이 목록을 고치세요)
+create table if not exists public.teams (
+  name text primary key check (char_length(name) between 1 and 60),
+  sort int not null default 100
+);
+insert into public.teams (name, sort) values
+  ('영업부', 1), ('재경부', 2), ('인사총무부', 3), ('인테리어부', 4), ('PC가맹부', 5),
+  ('벌툰', 6), ('디자인부', 7), ('마케팅부', 8), ('알앤디', 9)
+on conflict (name) do update set sort = excluded.sort;
+
 -- 3) 산출물 ----------------------------------------------------------------
 create table if not exists public.items (
   id uuid primary key default gen_random_uuid(),
   title text not null check (char_length(title) between 1 and 200),
-  team text not null check (char_length(team) between 1 and 60),
+  team text not null check (char_length(team) between 1 and 60)
+    references public.teams (name) on update cascade on delete restrict,
   category text not null references public.categories (name) on update cascade on delete restrict,
   url text check (url is null or url ~* '^https://'),
   description text check (description is null or char_length(description) <= 2000),
@@ -67,11 +78,14 @@ for each row execute function public.touch_updated_at();
 alter table public.allowed_domains enable row level security;
 alter table public.admins enable row level security;
 alter table public.categories enable row level security;
+alter table public.teams enable row level security;
 alter table public.items enable row level security;
 
 grant select, insert, update, delete on public.categories, public.items to authenticated;
 -- 보기는 로그인 없이 누구나 (읽기 전용). 등록자 이메일(author_email)은 로그인한 사람에게만 보입니다.
 revoke all on public.items, public.categories, public.allowed_domains, public.admins from anon;
+revoke all on public.teams from anon, authenticated;
+grant select on public.teams to anon, authenticated;
 grant select on public.categories to anon;
 grant select (id, title, team, category, url, description, tags, file_path, file_name,
               author_id, author_name, created_at, updated_at) on public.items to anon;
@@ -83,6 +97,8 @@ drop policy if exists cat_add on public.categories;
 drop policy if exists cat_admin_upd on public.categories;
 drop policy if exists cat_admin_del on public.categories;
 create policy cat_read on public.categories for select to anon, authenticated using (true);
+drop policy if exists team_read on public.teams;
+create policy team_read on public.teams for select to anon, authenticated using (true);
 create policy cat_add on public.categories for insert to authenticated with check (public.is_member());
 create policy cat_admin_upd on public.categories for update to authenticated using (public.is_admin());
 create policy cat_admin_del on public.categories for delete to authenticated using (public.is_admin());

@@ -26,9 +26,10 @@ export default async function Home() {
     data: { user },
   } = await supabase.auth.getUser();
   // 보기는 로그인 없이 누구나. 등록·수정은 회사 도메인으로 로그인한 구성원만.
-  const [items, cats, member, admin] = await Promise.all([
+  const [items, cats, teams, member, admin] = await Promise.all([
     supabase.from("items").select(user ? "*" : PUBLIC_COLS).order("created_at", { ascending: false }).limit(5000),
     supabase.from("categories").select("name,sort").order("sort").order("created_at"),
+    supabase.from("teams").select("name").order("sort").order("name"),
     user ? supabase.rpc("is_member") : Promise.resolve({ data: false }),
     user ? supabase.rpc("is_admin") : Promise.resolve({ data: false }),
   ]);
@@ -38,6 +39,7 @@ export default async function Home() {
     <Dashboard
       items={(items.data ?? []) as unknown as Item[]}
       categories={(cats.data ?? []) as Category[]}
+      teamList={(teams.data ?? []).map((t) => t.name as string)}
       me={me}
       signedIn={Boolean(user)}
       isAdmin={Boolean(me && admin.data)}
