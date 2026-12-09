@@ -58,7 +58,7 @@ create index if not exists items_created_at_idx on public.items (created_at desc
 create index if not exists items_team_idx on public.items (team);
 
 create or replace function public.touch_updated_at() returns trigger
-language plpgsql as $$ begin new.updated_at = now(); return new; end $$;
+language plpgsql set search_path = public as $$ begin new.updated_at = now(); return new; end $$;
 drop trigger if exists items_touch on public.items;
 create trigger items_touch before update on public.items
 for each row execute function public.touch_updated_at();
@@ -70,6 +70,7 @@ alter table public.categories enable row level security;
 alter table public.items enable row level security;
 
 grant select, insert, update, delete on public.categories, public.items to authenticated;
+revoke execute on function public.is_member(), public.is_admin() from public, anon;
 grant execute on function public.is_member(), public.is_admin() to authenticated;
 
 drop policy if exists cat_read on public.categories;
