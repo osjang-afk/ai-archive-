@@ -34,7 +34,7 @@ export default function LoginForm({ initialError }: { initialError: string }) {
     return (
       <div className="sent">
         <strong>{email}</strong> 로 로그인 링크를 보냈습니다. 메일함에서 링크를 눌러 주세요.
-        <button className="ghost" onClick={() => setState("idle")}>다른 주소로 받기</button>
+        <button className="btn ghost" onClick={() => setState("idle")}>다른 주소로 받기</button>
       </div>
     );
 
@@ -42,10 +42,10 @@ export default function LoginForm({ initialError }: { initialError: string }) {
     <form onSubmit={submit} className="loginForm" noValidate>
       <label>
         <span>회사 이메일</span>
-        <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.com" />
+        <input type="text" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.com" />
       </label>
       {err && <p className="err">{err}</p>}
-      <button className="pri" disabled={state === "sending"}>{state === "sending" ? "보내는 중…" : "로그인 링크 받기"}</button>
+      <button className="btn" disabled={state === "sending"}>{state === "sending" ? "보내는 중…" : "로그인 링크 받기"}</button>
     </form>
   );
 }

@@ -30,7 +30,7 @@ export default async function Home() {
       <main className="notice">
         <h1>접근 권한이 없습니다</h1>
         <p>{user.email} 계정은 이 보관함에 등록된 회사 도메인이 아닙니다. 회사 이메일로 다시 로그인해 주세요.</p>
-        <form action="/auth/signout" method="post"><button className="pri">로그아웃</button></form>
+        <form action="/auth/signout" method="post"><button className="btn">로그아웃</button></form>
       </main>
     );
 
