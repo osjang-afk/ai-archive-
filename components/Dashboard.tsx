@@ -7,6 +7,7 @@ import type { Item } from "@/lib/types";
 import type { ArchiveData } from "@/lib/load";
 import TrendChart from "./TrendChart";
 import ThemeToggle from "./ThemeToggle";
+import CoverArt, { artKind } from "./CoverArt";
 
 const BUCKET = "attachments";
 const THUMBS = "thumbs"; // 썸네일 이미지(공개 버킷)
@@ -445,7 +446,7 @@ function Tile({ n, unit, l, s }: { n: React.ReactNode; unit?: string; l: string;
   );
 }
 
-// 썸네일: 올린 이미지 → 유튜브 썸네일 → 자동 표지 순서
+// 썸네일: 올린 이미지 → 유튜브 썸네일 → 자동 표지(종류별 화면 그림) 순서
 function Cover({ i, pub }: { i: Item; pub: Pub }) {
   const [broken, setBroken] = useState(false);
   const imgRef = useRef<HTMLImageElement>(null);
@@ -468,6 +469,7 @@ function Cover({ i, pub }: { i: Item; pub: Pub }) {
   const host = hostLabel(i.url);
   return (
     <div className="cover gen" style={{ "--c": coverColor(i) } as React.CSSProperties} aria-hidden="true">
+      <CoverArt kind={artKind(i)} />
       {tool && <span className="cv-tool">{tool}</span>}
       <span className="cv-title">{i.title}</span>
       <span className="cv-foot"><span>{i.team}</span>{host && <span>{host}</span>}</span>
