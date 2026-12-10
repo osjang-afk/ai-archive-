@@ -61,6 +61,9 @@ const coverColor = (i: Item) => {
   for (const c of i.team + i.title) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return PALETTE[h % PALETTE.length];
 };
+// 카드·미리 보기에 붙는 형태 표시 (회장님 오토보드의 「형태」 칩과 같은 자리)
+export const kindLabel = (i: Item) =>
+  isArtifact(i.url) ? "Claude 아티팩트" : ytId(i.url) ? "영상 링크" : i.url ? "링크" : i.file_path ? "첨부 파일" : "설명";
 export const hostLabel = (u: string | null) => {
   if (!u) return "";
   if (isArtifact(u)) return "Claude 아티팩트";

@@ -6,8 +6,9 @@ import { createClient } from "@/lib/supabase/client";
 import type { Item } from "@/lib/types";
 import type { ArchiveData } from "@/lib/load";
 import TrendChart from "./TrendChart";
+import PreviewPane from "./PreviewPane";
 import {
-  BOSS_EMAIL, BUCKET, Cover, BossBadge, Gnb, PAGES, SITE, SKILL, THUMBS, bossState, isArtifact, isToday, itemHref, ko, md,
+  BOSS_EMAIL, BUCKET, Cover, BossBadge, Gnb, PAGES, SITE, SKILL, THUMBS, bossState, isArtifact, isToday, kindLabel, ko, md,
   skillPrompt, usePub, who, ymd, type Me, type Page, type Pub,
 } from "./shared";
 
@@ -70,6 +71,9 @@ export default function Dashboard({ page, items, teamList, me, signedIn, isAdmin
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<Sort>("new");
   const [openId, setOpenId] = useState<string | null>(null);
+  // 미리 보기에서 이전·다음으로 넘길 순서(카드를 누른 목록 그대로)
+  const [openIds, setOpenIds] = useState<string[]>([]);
+  const openCard = (id: string, ids: string[]) => { setOpenIds(ids); setOpenId(id); };
   const [editing, setEditing] = useState<Item | null | undefined>(undefined);
   const [toast, setToast] = useState("");
   const [viewMode, setViewMode] = useState<ViewMode>("card");
@@ -208,7 +212,8 @@ export default function Dashboard({ page, items, teamList, me, signedIn, isAdmin
                 title={`${scopeName} 자동화`}
                 items={filtered}
                 total={scoped.length}
-                onOpen={setOpenId}
+                onOpen={openCard}
+                openId={openId}
                 view={viewMode}
                 pub={pub}
                 right={
@@ -250,7 +255,8 @@ export default function Dashboard({ page, items, teamList, me, signedIn, isAdmin
                 title="최근 등록"
                 items={items.slice(0, 8)}
                 total={items.length}
-                onOpen={setOpenId}
+                onOpen={openCard}
+                openId={openId}
                 view="card"
                 pub={pub}
                 right={<Link className="btn ghost sm" href="/depts">전체 보기</Link>}
@@ -261,19 +267,25 @@ export default function Dashboard({ page, items, teamList, me, signedIn, isAdmin
         </main>
       </div>
 
-      {open && (
-        <DetailDrawer
-          key={open.id}
-          item={open}
-          pub={pub}
-          canEdit={canEdit(open)}
-          onClose={() => setOpenId(null)}
-          onEdit={() => setEditing(open)}
-          onDelete={() => remove(open)}
-          onFile={() => openFile(open)}
-          onTeam={() => { setOpenId(null); pickTeam(open.team); }}
-        />
-      )}
+      {open && (() => {
+        const ids = openIds.includes(open.id) ? openIds : [open.id];
+        const idx = ids.indexOf(open.id);
+        return (
+          <PreviewPane
+            item={open}
+            index={idx}
+            total={ids.length}
+            pub={pub}
+            canEdit={canEdit(open)}
+            onClose={() => setOpenId(null)}
+            onStep={(d) => setOpenId(ids[(idx + d + ids.length) % ids.length])}
+            onEdit={() => setEditing(open)}
+            onDelete={() => remove(open)}
+            onFile={() => openFile(open)}
+            onTeam={() => { setOpenId(null); pickTeam(open.team); }}
+          />
+        );
+      })()}
       {editing !== undefined && (
         <ItemModal
           item={editing}
@@ -364,31 +376,38 @@ function Tile({ n, unit, l, s }: { n: React.ReactNode; unit?: string; l: string;
   );
 }
 
-function Card({ i, pub, onOpen }: { i: Item; pub: Pub; onOpen: (id: string) => void }) {
+// 카드 — 회장님 오토보드의 카드와 같은 짜임: 썸네일 · 칩(부서·형태) · 제목 · 등록자·날짜
+// 마우스를 올리면 카드가 살짝 뜨고 썸네일이 커지며 「미리 보기」 표시가 나옵니다.
+function Card({ i, pub, on, onOpen }: { i: Item; pub: Pub; on: boolean; onOpen: () => void }) {
+  const b = bossState(i);
   return (
-    <button className="card" onClick={() => onOpen(i.id)}>
-      <span className="cd-c">
+    <article className={"card" + (on ? " on" : "")}>
+      <div className="tb">
         <Cover i={i} pub={pub} />
-        {bossState(i) && bossState(i)!.tone !== "ok" && <span className="cd-boss"><BossBadge i={i} /></span>}
-      </span>
-      <span className="cd-b">
-        <span className="cd-t">
-          {i.title}
+        {b && b.tone !== "ok" && <span className="cd-boss"><BossBadge i={i} /></span>}
+        <span className="hoverpill">미리 보기</span>
+      </div>
+      <div className="meta">
+        <div className="chips2">
+          <span className="chip2">{i.team}</span>
+          <span className="chip2 kind">{kindLabel(i)}</span>
           {isToday(i.created_at) && <span className="nb" title="오늘 등록">N</span>}
-        </span>
-        <span className="cd-d">{i.description || "설명이 아직 없습니다."}</span>
-        <span className="cd-m">
-          <span>{i.team}</span><span>{who(i)}</span><span className="mono">{md(i.created_at)}</span>
-        </span>
-      </span>
-    </button>
+        </div>
+        <h3 className="ttl">{i.title}</h3>
+        <div className="by">
+          <span className="person"><span className="av" aria-hidden="true">{who(i).slice(0, 1)}</span>{who(i)}</span>
+          <span className="mono cdt">{ymd(i.created_at)}</span>
+        </div>
+      </div>
+      <button className="card-hit" onClick={onOpen}>{i.title} 미리 보기</button>
+    </article>
   );
 }
 
-function Row({ i, onOpen }: { i: Item; onOpen: (id: string) => void }) {
+function Row({ i, onOpen }: { i: Item; onOpen: () => void }) {
   return (
     <div className="brow">
-      <button className="tl" onClick={() => onOpen(i.id)}>
+      <button className="tl" onClick={onOpen}>
         <span className="tt2">{i.title}</span>
         {(i.tools ?? []).slice(0, 2).map((t) => <span key={t} className="tool">{t}</span>)}
         {(i.tools?.length ?? 0) > 2 && <span className="tool more">+{i.tools.length - 2}</span>}
@@ -405,10 +424,10 @@ function Row({ i, onOpen }: { i: Item; onOpen: (id: string) => void }) {
 }
 
 function Board({
-  title, items, total, onOpen, right, emptyText, view = "list", pub,
+  title, items, total, onOpen, right, emptyText, view = "list", pub, openId,
 }: {
-  title: string; items: Item[]; total: number;
-  onOpen: (id: string) => void; right?: React.ReactNode; emptyText?: string;
+  title: string; items: Item[]; total: number; openId?: string | null;
+  onOpen: (id: string, ids: string[]) => void; right?: React.ReactNode; emptyText?: string;
   view?: ViewMode; pub?: Pub;
 }) {
   if (view === "card" && pub)
@@ -421,7 +440,7 @@ function Board({
         {items.length === 0 ? (
           <div className="bempty">{emptyText ?? "아직 등록된 자동화가 없습니다."}</div>
         ) : (
-          <div className="cards">{items.map((i) => <Card key={i.id} i={i} pub={pub} onOpen={onOpen} />)}</div>
+          <div className="cards">{items.map((i) => <Card key={i.id} i={i} pub={pub} on={i.id === openId} onOpen={() => onOpen(i.id, items.map((x) => x.id))} />)}</div>
         )}
       </section>
     );
@@ -437,95 +456,9 @@ function Board({
       {items.length === 0 ? (
         <div className="bempty">{emptyText ?? "아직 등록된 자동화가 없습니다."}</div>
       ) : (
-        items.map((i) => <Row key={i.id} i={i} onOpen={onOpen} />)
+        items.map((i) => <Row key={i.id} i={i} onOpen={() => onOpen(i.id, items.map((x) => x.id))} />)
       )}
     </section>
-  );
-}
-
-function DetailDrawer({
-  item, pub, canEdit, onClose, onEdit, onDelete, onFile, onTeam,
-}: {
-  item: Item; pub: Pub; canEdit: boolean;
-  onClose: () => void; onEdit: () => void; onDelete: () => void; onFile: () => void; onTeam: () => void;
-}) {
-  const [armed, setArmed] = useState(false);
-  const closeRef = useRef(onClose);
-  useEffect(() => { closeRef.current = onClose; });
-  useEffect(() => {
-    // 등록·수정 창이 위에 떠 있으면 Esc 는 그 창만 닫습니다.
-    const k = (e: KeyboardEvent) => e.key === "Escape" && !document.querySelector(".mdl") && closeRef.current();
-    window.addEventListener("keydown", k);
-    document.body.classList.add("lock");
-    return () => { window.removeEventListener("keydown", k); document.body.classList.remove("lock"); };
-  }, []);
-  const link = item.url && /^https:\/\//i.test(item.url) ? item.url : null;
-
-  return (
-    <>
-      <div className="dw-scrim" onClick={onClose} />
-      <aside className="drawer" role="dialog" aria-modal="true" aria-label={item.title}>
-        <div className="dw-h">
-          <div className="dw-top">
-            <button className="pill pillBtn" onClick={onTeam} title="이 부서 목록 보기">{item.team}</button>
-            <Link className="btn sm dw-more" href={itemHref(item.id)}>자세히 보기 <span aria-hidden="true">↗</span></Link>
-            <button className="dw-x" onClick={onClose} aria-label="닫기">✕</button>
-          </div>
-          <h2>{item.title}</h2>
-          <div className="dw-meta">
-            <span>{who(item)}{item.author_email ? ` · ${item.author_email}` : ""}</span>
-            <span className="mono">{ymd(item.created_at)} 등록</span>
-          </div>
-        </div>
-        <div className="dw-b">
-          <Link className="dw-cover" href={itemHref(item.id)} title="자세히 보기"><Cover i={item} pub={pub} /></Link>
-          {isArtifact(item.url) && (
-            <section className="panel">
-              <div className="ph"><h3>회장님 열람</h3></div>
-              <BossBadge i={item} full />
-            </section>
-          )}
-          <section className="panel">
-            <div className="ph"><h3>자동화 도구</h3></div>
-            {item.tools?.length ? (
-              <div className="chips">{item.tools.map((t) => <span key={t} className="tool lg">{t}</span>)}</div>
-            ) : <p className="muted sm">등록된 도구가 없습니다.</p>}
-          </section>
-          <section className="panel">
-            <div className="ph"><h3>설명</h3></div>
-            {item.description ? <p className="desc">{item.description}</p> : <p className="muted">설명이 없습니다.</p>}
-            {item.tags.length > 0 && <div className="chips" style={{ marginTop: 10 }}>{item.tags.map((t) => <span key={t} className="chip">#{t}</span>)}</div>}
-          </section>
-          <section className="panel">
-            <div className="ph"><h3>바로가기</h3></div>
-            <div className="links">
-              {link ? (
-                <a className="jbl" href={link} target="_blank" rel="noopener noreferrer"><b>링크 열기</b><span>{link}</span></a>
-              ) : <p className="muted sm">등록된 링크가 없습니다.</p>}
-              {item.file_path && (
-                <button className="jbl" onClick={onFile}><b>첨부 파일 열기</b><span>{item.file_name || "첨부 파일"}</span></button>
-              )}
-            </div>
-          </section>
-          <Link className="moreBar" href={itemHref(item.id)}>
-            <b>자세히 보기</b><span>쓰는 방법·화면 설명·효과를 정리한 전체 글</span><span aria-hidden="true">→</span>
-          </Link>
-          {canEdit && (
-            <div className="frow">
-              <button className="btn" onClick={onEdit}>수정</button>
-              {armed ? (
-                <>
-                  <button className="btn danger" onClick={onDelete}>정말 삭제</button>
-                  <button className="btn ghost" onClick={() => setArmed(false)}>취소</button>
-                </>
-              ) : (
-                <button className="kdel" onClick={() => setArmed(true)}>삭제</button>
-              )}
-            </div>
-          )}
-        </div>
-      </aside>
-    </>
   );
 }
 
