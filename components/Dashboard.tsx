@@ -114,7 +114,6 @@ export default function Dashboard({ page, items, teamList, me, signedIn, isAdmin
 
   const scoped = useMemo(() => (team ? items.filter((i) => i.team === team) : items), [items, team]);
   const scopedMonth = scoped.filter((i) => new Date(i.created_at).getTime() >= monthStart).length;
-  const scopedLast = scoped.reduce((m, i) => (i.created_at > m ? i.created_at : m), "");
 
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -206,7 +205,6 @@ export default function Dashboard({ page, items, teamList, me, signedIn, isAdmin
               <div className="tiles">
                 <Tile n={scoped.length} unit="건" l={`${scopeName} 자동화`} s={team ? `전체 ${items.length}건 중` : `부서 ${teamsAZ.length}곳`} />
                 <Tile n={scopedMonth} unit="건" l={`${now.getMonth() + 1}월 등록`} s="이번 달 1일부터" />
-                <Tile n={scopedLast ? ymd(scopedLast) : "–"} l="최근 등록일" s={scopedLast ? `${scopeName} 기준` : "아직 등록 없음"} />
               </div>
               <Board
                 title={`${scopeName} 자동화`}
