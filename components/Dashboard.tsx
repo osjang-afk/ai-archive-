@@ -246,7 +246,7 @@ export default function Dashboard({ page, items, teamList, me, signedIn, isAdmin
                 <Tile n={thisMonth} unit="건" l={`${now.getMonth() + 1}월 등록`} s="이번 달 1일부터" />
                 <Tile n={teamRows.length} unit="곳" l="등록한 부서" s={teamRows[0] ? `최다 ${teamRows[0][0]}` : "아직 없음"} />
               </div>
-              <DeptTable teams={teamsAZ} items={items} monthStart={monthStart} onTeam={pickTeam} />
+              <DeptStatus teams={teamsAZ} items={items} monthStart={monthStart} onTeam={pickTeam} />
               <section className="panel">
                 <div className="ph"><h2>최근 12주 등록 추이</h2><span className="muted sm">주 단위 · 월요일 시작</span></div>
                 <TrendChart dates={items.map((i) => i.created_at)} />
@@ -304,8 +304,10 @@ export default function Dashboard({ page, items, teamList, me, signedIn, isAdmin
   );
 }
 
-// 전체 대시보드 전용: 부서별 현황표. 부서 이름이나 숫자를 누르면 부서별 화면의 그 부서로 이동합니다.
-function DeptTable({
+// 전체 대시보드 전용: 부서별 현황 — 처음 보는 사람도 읽기 쉽게
+// 요약 한 문장 → 많이 올린 순서의 막대(건수·비율·이번 달·마지막 등록) → 아직 올리지 않은 부서
+// 줄이나 부서 이름을 누르면 부서별 화면의 그 부서로 이동합니다.
+function DeptStatus({
   teams, items, monthStart, onTeam,
 }: {
   teams: string[]; items: Item[]; monthStart: number; onTeam: (t: string) => void;
@@ -317,51 +319,74 @@ function DeptTable({
     if (new Date(i.created_at).getTime() >= monthStart) r.month++;
     if (i.created_at > r.last) r.last = i.created_at;
   }
-  const max = Math.max(1, ...teams.map((t) => st[t]?.n || 0));
-  const monthTotal = teams.reduce((s, t) => s + (st[t]?.month || 0), 0);
+  // 많이 올린 순서(같으면 정해 둔 부서 순서). 같은 건수는 같은 순위.
+  const active = teams.filter((t) => st[t]?.n).sort((x, y) => st[y].n - st[x].n || teams.indexOf(x) - teams.indexOf(y));
+  const waiting = teams.filter((t) => !st[t]?.n);
+  const total = items.length;
+  const max = Math.max(1, ...active.map((t) => st[t].n));
+  const rank = (t: string) => 1 + active.filter((u) => st[u].n > st[t].n).length;
+  const md = (s: string) => { const d = new Date(s); return `${d.getMonth() + 1}월 ${d.getDate()}일`; };
+  const top = active[0];
+  const pct = (n: number) => (total ? Math.round((n / total) * 100) : 0);
+
   return (
-    <section className="panel">
-      <div className="ph"><h2>부서별 현황</h2><span className="muted sm">부서나 숫자를 누르면 그 부서 자동화로</span></div>
-      <div className="dtw">
-        <table className="dt">
-          <thead>
-            <tr>
-              <th scope="col">부서</th>
-              <th scope="col">등록</th>
-              <th scope="col">이번 달</th>
-              <th scope="col">최근 등록</th>
-              <th scope="col" className="dbar-h">비중</th>
-            </tr>
-          </thead>
-          <tbody>
-            {teams.map((t) => {
+    <section className="panel ds">
+      <div className="ph"><h2>부서별 현황</h2><span className="muted sm">줄을 누르면 그 부서 자동화 목록으로 이동</span></div>
+
+      <p className="ds-sum">
+        {total === 0 ? (
+          <>아직 등록된 자동화가 없습니다. 첫 자동화를 올려 주세요.</>
+        ) : (
+          <>
+            부서 <b>{teams.length}곳</b> 중 <b>{active.length}곳</b>이 자동화 <b>{total}건</b>을 올렸습니다.
+            {top && <> 가장 많이 올린 부서는 <b>{top}</b>({st[top].n}건)입니다.</>}
+          </>
+        )}
+      </p>
+
+      {active.length > 0 && (
+        <>
+          <div className="ds-how" aria-hidden="true">
+            <span><i className="ds-key" /> 막대가 길수록 많이 올린 부서</span>
+            <span><b className="ds-new">+N</b> 이번 달에 새로 올린 건수</span>
+          </div>
+          <ol className="ds-list">
+            {active.map((t) => {
               const r = st[t];
+              const k = rank(t);
               return (
-                <tr key={t} className={r ? "" : "zero"}>
-                  <th scope="row"><button className="dth" onClick={() => onTeam(t)}>{t}</button></th>
-                  <td className="num">
-                    {r ? <button className="dcell" onClick={() => onTeam(t)} aria-label={`${t} ${r.n}건`}>{r.n}</button> : <span className="dz">0</span>}
-                  </td>
-                  <td className="num">{r?.month ? r.month : <span className="dz">–</span>}</td>
-                  <td className="num">{r ? ymd(r.last) : <span className="dz">–</span>}</td>
-                  <td className="dbar">
-                    {r && <span className="hbt" style={{ width: `${(r.n / max) * 100}%` }}><i style={{ width: "100%", background: "var(--accent)" }} /></span>}
-                  </td>
-                </tr>
+                <li key={t}>
+                  <button className="ds-row" onClick={() => onTeam(t)}
+                    aria-label={`${k}위 ${t}: ${r.n}건, 전체의 ${pct(r.n)}%, 이번 달 ${r.month}건, 마지막 등록 ${md(r.last)}`}>
+                    <span className={"ds-rank" + (k === 1 ? " first" : "")}>{k}</span>
+                    <span className="ds-name">{t}</span>
+                    <span className="ds-bar"><i style={{ width: `${(r.n / max) * 100}%` }} /></span>
+                    <span className="ds-n"><b>{r.n}</b>건<small> · {pct(r.n)}%</small></span>
+                    <span className="ds-sub">
+                      {r.month > 0 ? <b className="ds-new">이번 달 +{r.month}</b> : <span>이번 달 새 등록 없음</span>}
+                      <span aria-hidden="true">·</span>
+                      <span>마지막 등록 {md(r.last)}</span>
+                    </span>
+                    <span className="ds-go" aria-hidden="true">›</span>
+                  </button>
+                </li>
               );
             })}
-          </tbody>
-          <tfoot>
-            <tr>
-              <th scope="row">합계</th>
-              <td className="num tot">{items.length}</td>
-              <td className="num">{monthTotal}</td>
-              <td />
-              <td />
-            </tr>
-          </tfoot>
-        </table>
-      </div>
+          </ol>
+        </>
+      )}
+
+      {waiting.length > 0 && (
+        <div className="ds-wait">
+          <div className="ds-wh">
+            아직 올리지 않은 부서 <b>{waiting.length}곳</b>
+            <span className="muted sm">첫 자동화를 올리면 위 목록에 들어갑니다</span>
+          </div>
+          <div className="ds-chips">
+            {waiting.map((t) => <button key={t} className="ds-chip" onClick={() => onTeam(t)}>{t}</button>)}
+          </div>
+        </div>
+      )}
     </section>
   );
 }
