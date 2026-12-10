@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Mono, IBM_Plex_Sans_KR } from "next/font/google";
+import { JetBrains_Mono } from "next/font/google";
+// 회장님 오토보드와 같은 글꼴: 본문 Pretendard(쓰는 글자만 내려받는 분할본), 숫자 JetBrains Mono
+import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./globals.css";
 
-const body = IBM_Plex_Sans_KR({ variable: "--f-plex", weight: ["400", "500", "600", "700"], subsets: ["latin"] });
-const mono = IBM_Plex_Mono({ variable: "--f-plexmono", weight: ["500"], subsets: ["latin"] });
+const mono = JetBrains_Mono({ variable: "--f-jbm", weight: ["500"], subsets: ["latin"] });
 
 const THEME_BOOT =
   "try{if(localStorage.getItem('aiArchive.theme')==='dark')document.documentElement.dataset.theme='dark'}catch(e){}";
@@ -16,7 +17,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="ko" className={`${body.variable} ${mono.variable}`} suppressHydrationWarning>
+    <html lang="ko" className={mono.variable} suppressHydrationWarning>
       <head>
         {/* 화면이 그려지기 전에 저장된 테마를 적용해 깜빡임을 막습니다 */}
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
