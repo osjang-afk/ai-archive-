@@ -1,0 +1,8 @@
+{
+  "name": "thumb-capture",
+  "private": true,
+  "type": "module",
+  "description": "부서별 AI 자동화 모음 — 썸네일 자동 캡처(내 PC에서 실행)",
+  "scripts": { "start": "node capture.mjs" },
+  "dependencies": { "playwright": "1.49.1" }
+}
