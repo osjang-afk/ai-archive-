@@ -222,3 +222,95 @@ create policy thumb_del on storage.objects for delete to authenticated
 -- 7) 회사 설정 — 아래 두 줄의 값을 바꿔서 실행하세요 --------------------------
 -- insert into public.allowed_domains (domain) values ('회사도메인.com') on conflict do nothing;
 -- insert into public.admins (email) values ('관리자@회사도메인.com') on conflict do nothing;
+
+-- 9) 자세히 보기 글 · 회장님 열람 확인 ------------------------------------------
+-- detail: 자세히 보기 본문(마크다운). Claude 의 youtube-visual-manual 스킬로 써서 붙여 넣습니다.
+-- boss_shared: 등록자가 "회장님(boss@isens.camp)이 볼 수 있게 공유했다"고 확인한 값
+-- boss_check: AI 가 아티팩트 공유 상태를 점검한 결과 (ok: 회장님 열람 가능, users: 특정인 공유라 확인 필요, blocked: 열 수 없음)
+alter table public.items add column if not exists detail text;
+alter table public.items drop constraint if exists items_detail_len;
+alter table public.items add constraint items_detail_len check (detail is null or char_length(detail) <= 60000);
+alter table public.items add column if not exists boss_shared boolean not null default false;
+alter table public.items add column if not exists boss_check text;
+alter table public.items drop constraint if exists items_boss_check;
+alter table public.items add constraint items_boss_check check (boss_check is null or boss_check in ('ok', 'users', 'blocked'));
+alter table public.items add column if not exists boss_checked_at timestamptz;
+grant select (detail, boss_shared, boss_check, boss_checked_at) on public.items to anon;
+
+-- Claude 아티팩트 링크는 회장님 공유를 확인해야 올라갑니다(반려). AI 점검 결과는 구성원이 직접 바꿀 수 없습니다.
+create or replace function public.check_boss_share() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if current_user in ('authenticated', 'anon') then
+    new.boss_check := case when tg_op = 'INSERT' then null else old.boss_check end;
+    new.boss_checked_at := case when tg_op = 'INSERT' then null else old.boss_checked_at end;
+  end if;
+  if tg_op = 'UPDATE' and new.url is distinct from old.url then
+    new.boss_check := null;
+    new.boss_checked_at := null;
+  end if;
+  if new.url ~* '^https://claude\.ai/artifact/' and not new.boss_shared
+     and (tg_op = 'INSERT' or new.url is distinct from old.url or old.boss_shared) then
+    raise exception '반려: 회장님(boss@isens.camp)이 따로 가입하지 않고 볼 수 있도록 아티팩트를 공유한 뒤, “회장님 공유 확인”에 체크하고 올려 주세요.';
+  end if;
+  return new;
+end $$;
+drop trigger if exists items_boss_share on public.items;
+create trigger items_boss_share before insert or update on public.items
+for each row execute function public.check_boss_share();
+
+create or replace function public.item_from_json(p jsonb) returns public.items
+language plpgsql stable set search_path = public as $$
+declare r public.items;
+begin
+  r.title := btrim(p ->> 'title');
+  r.team := btrim(p ->> 'team');
+  r.url := nullif(btrim(coalesce(p ->> 'url', '')), '');
+  r.description := nullif(btrim(coalesce(p ->> 'description', '')), '');
+  r.tags := coalesce(array(select jsonb_array_elements_text(coalesce(p -> 'tags', '[]'::jsonb)) limit 10), '{}');
+  r.tools := coalesce(array(select left(btrim(x), 40) from jsonb_array_elements_text(coalesce(p -> 'tools', '[]'::jsonb)) x
+                            where btrim(x) <> '' limit 10), '{}');
+  r.author_name := nullif(btrim(coalesce(p ->> 'author_name', '')), '');
+  r.file_path := nullif(p ->> 'file_path', '');
+  r.file_name := nullif(p ->> 'file_name', '');
+  r.thumb_path := nullif(p ->> 'thumb_path', '');
+  r.detail := nullif(btrim(coalesce(p ->> 'detail', '')), '');
+  r.boss_shared := coalesce((p ->> 'boss_shared')::boolean, false);
+  if r.file_path is not null and r.file_path not like 'anon/%' then
+    raise exception '첨부 경로가 올바르지 않습니다.';
+  end if;
+  if r.thumb_path is not null and r.thumb_path not like 'anon/%' then
+    raise exception '썸네일 경로가 올바르지 않습니다.';
+  end if;
+  return r;
+end $$;
+
+create or replace function public.add_item_with_key(p_row jsonb, p_key text) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare r public.items := public.item_from_json(p_row); v_id uuid;
+begin
+  if length(coalesce(p_key, '')) < 20 then raise exception '수정 열쇠가 올바르지 않습니다.'; end if;
+  insert into public.items (title, team, url, description, tags, tools, file_path, file_name, thumb_path,
+                            detail, boss_shared, author_id, author_name, author_email)
+  values (r.title, r.team, r.url, r.description, r.tags, r.tools, r.file_path, r.file_name, r.thumb_path,
+          r.detail, r.boss_shared, auth.uid(), r.author_name, auth.jwt() ->> 'email')
+  returning id into v_id;
+  insert into public.item_keys (item_id, key_hash) values (v_id, public.key_hash(p_key));
+  return v_id;
+end $$;
+
+create or replace function public.edit_item_with_key(p_id uuid, p_key text, p_row jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+declare r public.items := public.item_from_json(p_row);
+begin
+  if not exists (select 1 from public.item_keys k where k.item_id = p_id and k.key_hash = public.key_hash(p_key)) then
+    raise exception '이 자동화를 수정할 권한이 없습니다.';
+  end if;
+  update public.items set title = r.title, team = r.team, url = r.url,
+    description = r.description, tags = r.tags, tools = r.tools, author_name = r.author_name,
+    file_path = r.file_path, file_name = r.file_name, thumb_path = r.thumb_path,
+    detail = r.detail, boss_shared = r.boss_shared
+  where id = p_id;
+end $$;
+
+revoke execute on function public.item_from_json(jsonb), public.check_boss_share() from public, anon, authenticated;

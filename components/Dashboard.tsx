@@ -6,17 +6,13 @@ import { createClient } from "@/lib/supabase/client";
 import type { Item } from "@/lib/types";
 import type { ArchiveData } from "@/lib/load";
 import TrendChart from "./TrendChart";
-import ThemeToggle from "./ThemeToggle";
-import CoverArt, { artKind } from "./CoverArt";
+import {
+  BOSS_EMAIL, BUCKET, Cover, BossBadge, Gnb, PAGES, SITE, SKILL, THUMBS, bossState, isArtifact, isToday, itemHref, ko, md,
+  skillPrompt, usePub, who, ymd, type Me, type Page, type Pub,
+} from "./shared";
 
-const BUCKET = "attachments";
-const THUMBS = "thumbs"; // 썸네일 이미지(공개 버킷)
 const MAX_THUMB = 5 * 1024 * 1024;
 const MAX_FILE = 50 * 1024 * 1024;
-const SITE = "부서별 AI 자동화 모음";
-// 첫 화면은 전체 대시보드, 부서별 화면은 /depts
-const PAGES = { dashboard: { href: "/", label: "전체 대시보드" }, depts: { href: "/depts", label: "부서별 자동화" } } as const;
-type Page = keyof typeof PAGES;
 // 등록 화면에서 눌러서 고르는 자주 쓰는 자동화 도구 (목록에 없으면 직접 입력)
 const TOOL_PRESETS = [
   "ChatGPT", "Claude", "Gemini", "Copilot", "Perplexity",
@@ -25,8 +21,6 @@ const TOOL_PRESETS = [
 const MAX_TOOLS = 10;
 type Sort = "new" | "old" | "title";
 type ViewMode = "card" | "list";
-type Pub = (path: string) => string;
-type Me = { id: string; email: string };
 
 // me: 회사 계정으로 로그인한 구성원(없으면 로그인 없이 이용 중).
 // teamList: 부서 목록(DB teams 표의 순서).
@@ -63,40 +57,6 @@ const subscribeKeys = (cb: () => void) => {
   window.addEventListener(KEYS, cb);
   return () => { window.removeEventListener("storage", cb); window.removeEventListener(KEYS, cb); };
 };
-const ko = (a: string, b: string) => a.localeCompare(b, "ko");
-const who = (i: Item) => i.author_name || (i.author_email ? i.author_email.split("@")[0] : "구성원");
-const ymd = (s: string) => {
-  const d = new Date(s);
-  return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`;
-};
-const md = (s: string) => {
-  const d = new Date(s);
-  return `${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`;
-};
-const isToday = (s: string) => new Date(s).toDateString() === new Date().toDateString();
-// 유튜브 링크면 영상 썸네일을 씁니다.
-const ytId = (u: string | null) =>
-  u?.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/)?.[1] ?? null;
-// 이미지가 없을 때 만드는 표지: 도구별 색
-const TOOL_COLORS: Record<string, string> = {
-  claude: "#B8572F", chatgpt: "#0F8A6A", gemini: "#3F5BD6", copilot: "#2563A8", perplexity: "#1F7A8C",
-  "웹앱": "#2F4FA8", "사내 ai 서버": "#0E6E66", "엑셀 매크로": "#1D6F42", "power automate": "#2052C8",
-  "apps script": "#2E7D32", "파이썬": "#35659A", zapier: "#C2410C", make: "#6D28D9", n8n: "#B4235A",
-};
-const PALETTE = ["#2F4FA8", "#0E6E66", "#8A4B9E", "#B8572F", "#1F7A8C", "#5B6B2E", "#A8324E", "#3E5C76"];
-const coverColor = (i: Item) => {
-  const t = (i.tools?.[0] ?? "").toLowerCase();
-  if (TOOL_COLORS[t]) return TOOL_COLORS[t];
-  let h = 0;
-  for (const c of i.team + i.title) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return PALETTE[h % PALETTE.length];
-};
-const hostLabel = (u: string | null) => {
-  if (!u) return "";
-  if (/^https:\/\/claude\.ai\/artifact\//i.test(u)) return "Claude 아티팩트";
-  try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; }
-};
-
 export default function Dashboard({ page, items, teamList, me, signedIn, isAdmin, loadError }: Props) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
@@ -112,9 +72,8 @@ export default function Dashboard({ page, items, teamList, me, signedIn, isAdmin
   const [openId, setOpenId] = useState<string | null>(null);
   const [editing, setEditing] = useState<Item | null | undefined>(undefined);
   const [toast, setToast] = useState("");
-  const [lnbOpen, setLnbOpen] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>("card");
-  const pub = useCallback<Pub>((path) => supabase.storage.from(THUMBS).getPublicUrl(path).data.publicUrl, [supabase]);
+  const pub = usePub();
 
   useEffect(() => {
     if (!toast) return;
@@ -138,7 +97,6 @@ export default function Dashboard({ page, items, teamList, me, signedIn, isAdmin
 
   // 부서 고르기: 부서별 화면에서는 주소만 바꾸고, 대시보드에서는 부서별 화면으로 이동
   const pickTeam = (t: string) => {
-    setLnbOpen(false);
     if (page !== "depts") return router.push(teamHref(t));
     const next = t ? "#t=" + encodeURIComponent(t) : window.location.pathname;
     if (t === team && (t || !window.location.hash)) return;
@@ -210,57 +168,11 @@ export default function Dashboard({ page, items, teamList, me, signedIn, isAdmin
   );
 
   return (
-    <div className={lnbOpen ? "drawerOpen" : ""}>
-      <header className="gnb">
-        <button className="burger" onClick={() => setLnbOpen((v) => !v)} aria-label="왼쪽 메뉴 열기">☰ 메뉴</button>
-        <Link className="home" href="/" onClick={() => setLnbOpen(false)} aria-label="첫 화면(전체 대시보드)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V20h14V9.5" /></svg>
-          <span className="hl">아이센스</span>
-        </Link>
-        <nav className="gmenu" aria-label="주 메뉴">
-          {(Object.keys(PAGES) as Page[]).map((p) => (
-            <Link key={p} href={PAGES[p].href} className={page === p ? "on" : ""} aria-current={page === p ? "page" : undefined}
-              onClick={(e) => { if (p === "depts" && page === "depts") { e.preventDefault(); pickTeam(""); } setLnbOpen(false); }}>
-              {PAGES[p].label}
-            </Link>
-          ))}
-        </nav>
-        <div className="gright">
-          <button className="gadd" onClick={startAdd}>+ <span className="gl">자동화 </span>등록</button>
-          <ThemeToggle />
-          {me && <span className="me"><b>{me.email.split("@")[0]}</b>{isAdmin ? " · 관리자" : ""}</span>}
-          {signedIn ? (
-            <form action="/auth/signout" method="post"><button className="gbtn">로그아웃</button></form>
-          ) : (
-            <a className="gbtn" href="/login">로그인</a>
-          )}
-        </div>
-      </header>
+    <div>
+      <Gnb page={page} me={me} isAdmin={isAdmin} signedIn={signedIn} onAdd={startAdd}
+        onNav={(p, e) => { if (p === "depts" && page === "depts") { e.preventDefault(); pickTeam(""); } }} />
 
       <div className="shell">
-        <aside className="lnb" aria-label="메뉴">
-          <div className="lnb-h"><b>{SITE}</b><span className="cnt">{items.length}</span></div>
-          {page === "depts" && (
-            <input
-              className="search"
-              type="search"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="제목·도구·설명·태그·등록자 검색"
-              aria-label="검색"
-            />
-          )}
-          <div className="sblk">
-            {(Object.keys(PAGES) as Page[]).map((p) => (
-              <Link key={p} href={PAGES[p].href} className={"sitem" + (page === p ? " on" : "")}
-                onClick={(e) => { if (p === "depts" && page === "depts") { e.preventDefault(); pickTeam(""); } setLnbOpen(false); }}>
-                <span className="sl">{PAGES[p].label}</span>{p === "depts" && <span className="cnt">{items.length}</span>}
-              </Link>
-            ))}
-          </div>
-        </aside>
-        <button className="scrim" aria-label="메뉴 닫기" onClick={() => setLnbOpen(false)} />
-
         <main>
           <div className="crumb">
             <Link href="/">아이센스</Link><span aria-hidden="true">›</span>
@@ -269,12 +181,18 @@ export default function Dashboard({ page, items, teamList, me, signedIn, isAdmin
             {team && (<><span aria-hidden="true">›</span><span>{team}</span></>)}
           </div>
           <div className="ptitle">
-            <h1>{page === "dashboard" ? SITE : PAGES[page].label}</h1>
-            <span className="muted">
-              {page === "dashboard"
-                ? "각 부서가 AI로 자동화한 업무를 한곳에 모아 봅니다. 부서를 누르면 그 부서 자동화로 이동합니다."
-                : "부서를 눌러 그 부서의 자동화를 봅니다."}
-            </span>
+            <div className="pt-l">
+              <h1>{page === "dashboard" ? SITE : PAGES[page].label}</h1>
+              <span className="muted">
+                {page === "dashboard"
+                  ? "각 부서가 AI로 자동화한 업무를 한곳에 모아 봅니다. 부서를 누르면 그 부서 자동화로 이동합니다."
+                  : "카드를 누르면 미리 보기, 미리 보기 오른쪽 위 “자세히 보기”를 누르면 전체 글을 봅니다."}
+              </span>
+            </div>
+            {page === "depts" && (
+              <input className="search" type="search" value={q} onChange={(e) => setQ(e.target.value)}
+                placeholder="제목·도구·설명·태그·등록자 검색" aria-label="검색" />
+            )}
           </div>
           {loadError && <div className="wnote warn">{loadError}</div>}
 
@@ -446,41 +364,13 @@ function Tile({ n, unit, l, s }: { n: React.ReactNode; unit?: string; l: string;
   );
 }
 
-// 썸네일: 올린 이미지 → 유튜브 썸네일 → 자동 표지(종류별 화면 그림) 순서
-function Cover({ i, pub }: { i: Item; pub: Pub }) {
-  const [broken, setBroken] = useState(false);
-  const imgRef = useRef<HTMLImageElement>(null);
-  const yt = ytId(i.url);
-  const src = i.thumb_path ? pub(i.thumb_path) : yt ? `https://i.ytimg.com/vi/${yt}/hqdefault.jpg` : null;
-  // 화면이 준비되기 전에 이미 실패한 이미지도 자동 표지로 바꿉니다.
-  useEffect(() => {
-    const el = imgRef.current;
-    if (el && el.complete && el.naturalWidth === 0) setBroken(true);
-  }, [src]);
-  if (src && !broken)
-    return (
-      <div className="cover img">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img ref={imgRef} src={src} alt="" loading="lazy" onError={() => setBroken(true)} />
-        {yt && !i.thumb_path && <span className="play" aria-hidden="true">▶</span>}
-      </div>
-    );
-  const tool = i.tools?.[0];
-  const host = hostLabel(i.url);
-  return (
-    <div className="cover gen" style={{ "--c": coverColor(i) } as React.CSSProperties} aria-hidden="true">
-      <CoverArt kind={artKind(i)} />
-      {tool && <span className="cv-tool">{tool}</span>}
-      <span className="cv-title">{i.title}</span>
-      <span className="cv-foot"><span>{i.team}</span>{host && <span>{host}</span>}</span>
-    </div>
-  );
-}
-
 function Card({ i, pub, onOpen }: { i: Item; pub: Pub; onOpen: (id: string) => void }) {
   return (
     <button className="card" onClick={() => onOpen(i.id)}>
-      <Cover i={i} pub={pub} />
+      <span className="cd-c">
+        <Cover i={i} pub={pub} />
+        {bossState(i) && bossState(i)!.tone !== "ok" && <span className="cd-boss"><BossBadge i={i} /></span>}
+      </span>
       <span className="cd-b">
         <span className="cd-t">
           {i.title}
@@ -578,6 +468,7 @@ function DetailDrawer({
         <div className="dw-h">
           <div className="dw-top">
             <button className="pill pillBtn" onClick={onTeam} title="이 부서 목록 보기">{item.team}</button>
+            <Link className="btn sm dw-more" href={itemHref(item.id)}>자세히 보기 <span aria-hidden="true">↗</span></Link>
             <button className="dw-x" onClick={onClose} aria-label="닫기">✕</button>
           </div>
           <h2>{item.title}</h2>
@@ -587,7 +478,13 @@ function DetailDrawer({
           </div>
         </div>
         <div className="dw-b">
-          <div className="dw-cover"><Cover i={item} pub={pub} /></div>
+          <Link className="dw-cover" href={itemHref(item.id)} title="자세히 보기"><Cover i={item} pub={pub} /></Link>
+          {isArtifact(item.url) && (
+            <section className="panel">
+              <div className="ph"><h3>회장님 열람</h3></div>
+              <BossBadge i={item} full />
+            </section>
+          )}
           <section className="panel">
             <div className="ph"><h3>자동화 도구</h3></div>
             {item.tools?.length ? (
@@ -610,6 +507,9 @@ function DetailDrawer({
               )}
             </div>
           </section>
+          <Link className="moreBar" href={itemHref(item.id)}>
+            <b>자세히 보기</b><span>쓰는 방법·화면 설명·효과를 정리한 전체 글</span><span aria-hidden="true">→</span>
+          </Link>
           {canEdit && (
             <div className="frow">
               <button className="btn" onClick={onEdit}>수정</button>
@@ -667,6 +567,24 @@ function ItemModal({
   // 고른 이미지 미리보기
   const thumbPreview = useMemo(() => (thumb ? URL.createObjectURL(thumb) : null), [thumb]);
   useEffect(() => () => { if (thumbPreview) URL.revokeObjectURL(thumbPreview); }, [thumbPreview]);
+  // 자세히 보기 본문: 목록에는 없으니 수정할 때 따로 읽어 옵니다(읽기 전에는 저장하지 않음).
+  const [detail, setDetail] = useState(item?.detail ?? "");
+  const [detailReady, setDetailReady] = useState(!item || item.detail !== undefined);
+  useEffect(() => {
+    if (!item || item.detail !== undefined) return;
+    let alive = true;
+    supabase.from("items").select("detail").eq("id", item.id).maybeSingle().then(({ data }) => {
+      if (!alive) return;
+      setDetail((data?.detail as string | null) ?? "");
+      setDetailReady(true);
+    });
+    return () => { alive = false; };
+  }, [item, supabase]);
+  const [bossShared, setBossShared] = useState(item?.boss_shared ?? false);
+  const [copied, setCopied] = useState(false);
+  const copyPrompt = async () => {
+    try { await navigator.clipboard.writeText(skillPrompt(title.trim(), url.trim())); setCopied(true); } catch { setCopied(false); }
+  };
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -688,6 +606,10 @@ function ItemModal({
     if (file && file.size > MAX_FILE) return setErr("파일이 50MB를 넘습니다.");
     if (thumb && !/^image\/(png|jpeg|webp|gif)$/.test(thumb.type)) return setErr("썸네일은 PNG·JPG·WEBP·GIF 이미지만 올릴 수 있습니다.");
     if (thumb && thumb.size > MAX_THUMB) return setErr("썸네일 이미지가 5MB를 넘습니다.");
+    if (!detailReady) return setErr("자세히 보기 글을 불러오는 중입니다. 잠시 후 다시 저장해 주세요.");
+    if (detail.length > 60000) return setErr("자세히 보기 글이 너무 깁니다(6만 자까지).");
+    if (isArtifact(u) && !bossShared)
+      return setErr(`반려: 회장님(${BOSS_EMAIL})이 따로 가입하지 않고 볼 수 있게 아티팩트를 공유한 뒤 “회장님 공유 확인”에 체크해 주세요.`);
     setBusy(true);
     setErr("");
     let file_path = item && !dropFile ? item.file_path : null;
@@ -717,6 +639,7 @@ function ItemModal({
       // 입력칸에 적고 '추가'를 안 눌렀어도 함께 저장
       tools: [...tools, ...toolText.split(",").map((x) => x.trim().slice(0, 40)).filter((x) => x && !tools.includes(x))].slice(0, MAX_TOOLS),
       author_name: author.trim().slice(0, 40) || null, file_path, file_name, thumb_path,
+      detail: detail.trim() || null, boss_shared: isArtifact(u) ? bossShared : false,
     };
     let error: { message: string } | null = null;
     if (direct && me) {
@@ -782,7 +705,25 @@ function ItemModal({
             </div>
           </div>
           <label className="fld"><span>링크</span><input type="url" inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" maxLength={2000} /></label>
+          {isArtifact(url.trim()) && (
+            <div className={"bossBox" + (bossShared ? " on" : "")}>
+              <label className="chk">
+                <input type="checkbox" checked={bossShared} onChange={(e) => setBossShared(e.target.checked)} />
+                <span><b>회장님 공유 확인 *</b> 이 아티팩트를 회장님(<span className="mono">{BOSS_EMAIL}</span>)이 따로 가입하지 않고 열 수 있게 공유했습니다.</span>
+              </label>
+              <p className="muted sm">아티팩트 오른쪽 위 공유에서 “회사 구성원 모두” 또는 {BOSS_EMAIL} 를 추가하세요. 체크하지 않으면 등록이 반려됩니다. 등록 뒤 AI가 공유 상태를 다시 점검합니다.</p>
+            </div>
+          )}
           <label className="fld"><span>설명</span><textarea rows={4} value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={2000} placeholder="어떤 업무를 어떻게 자동화했고, 얼마나 시간이 줄었는지" /></label>
+          <div className="fld">
+            <span>자세히 보기 글 <small className="muted">마크다운 · 미리 보기의 “자세히 보기”에 보입니다</small></span>
+            <div className="skillNote">
+              <p>Claude에서 <b className="mono">{SKILL}</b> 스킬로 작성해 붙여 넣으세요. 아래 요청문을 복사해 Claude에 그대로 보내면 됩니다.</p>
+              <button type="button" className="btn ghost sm" onClick={copyPrompt}>{copied ? "복사했습니다 ✓" : "요청문 복사"}</button>
+            </div>
+            <textarea rows={8} value={detail} onChange={(e) => setDetail(e.target.value)} maxLength={60000} disabled={!detailReady}
+              aria-label="자세히 보기 글" placeholder={detailReady ? "## 무엇을 자동화했나요\n...\n## 쓰는 방법\n1. ...\n2. ..." : "불러오는 중…"} className="mono-ish" />
+          </div>
           <div className="fgrid">
             <label className="fld"><span>태그 (쉼표로 구분)</span><input type="text" value={tags} onChange={(e) => setTags(e.target.value)} maxLength={300} placeholder="보고서, 엑셀" /></label>
             <label className="fld"><span>등록자 이름{direct ? "" : " *"}</span><input type="text" value={author} onChange={(e) => setAuthor(e.target.value)} maxLength={40} placeholder={me ? me.email.split("@")[0] : "예: 홍길동"} /></label>
