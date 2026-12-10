@@ -305,8 +305,8 @@ export default function Dashboard({ page, items, teamList, me, signedIn, isAdmin
 }
 
 // 전체 대시보드 전용: 부서별 현황 — 처음 보는 사람도 읽기 쉽게
-// 요약 한 문장 → 많이 올린 순서의 막대(건수·비율·이번 달·마지막 등록) → 아직 올리지 않은 부서
-// 줄이나 부서 이름을 누르면 부서별 화면의 그 부서로 이동합니다.
+// 요약 한 문장 → 부서마다 작은 네모 카드(순위·건수·비율·막대·이번 달·마지막 등록), 많이 올린 순서
+// 네모를 누르면 부서별 화면의 그 부서로 이동합니다.
 function DeptStatus({
   teams, items, monthStart, onTeam,
 }: {
@@ -331,7 +331,7 @@ function DeptStatus({
 
   return (
     <section className="panel ds">
-      <div className="ph"><h2>부서별 현황</h2><span className="muted sm">줄을 누르면 그 부서 자동화 목록으로 이동</span></div>
+      <div className="ph"><h2>부서별 현황</h2><span className="muted sm">네모를 누르면 그 부서 자동화 목록으로 이동 · 막대가 길수록 많이 올린 부서</span></div>
 
       <p className="ds-sum">
         {total === 0 ? (
@@ -344,49 +344,39 @@ function DeptStatus({
         )}
       </p>
 
-      {active.length > 0 && (
-        <>
-          <div className="ds-how" aria-hidden="true">
-            <span><i className="ds-key" /> 막대가 길수록 많이 올린 부서</span>
-            <span><b className="ds-new">+N</b> 이번 달에 새로 올린 건수</span>
-          </div>
-          <ol className="ds-list">
-            {active.map((t) => {
-              const r = st[t];
-              const k = rank(t);
-              return (
-                <li key={t}>
-                  <button className="ds-row" onClick={() => onTeam(t)}
-                    aria-label={`${k}위 ${t}: ${r.n}건, 전체의 ${pct(r.n)}%, 이번 달 ${r.month}건, 마지막 등록 ${md(r.last)}`}>
-                    <span className={"ds-rank" + (k === 1 ? " first" : "")}>{k}</span>
-                    <span className="ds-name">{t}</span>
-                    <span className="ds-bar"><i style={{ width: `${(r.n / max) * 100}%` }} /></span>
-                    <span className="ds-n"><b>{r.n}</b>건<small> · {pct(r.n)}%</small></span>
-                    <span className="ds-sub">
-                      {r.month > 0 ? <b className="ds-new">이번 달 +{r.month}</b> : <span>이번 달 새 등록 없음</span>}
-                      <span aria-hidden="true">·</span>
-                      <span>마지막 등록 {md(r.last)}</span>
-                    </span>
-                    <span className="ds-go" aria-hidden="true">›</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-        </>
-      )}
-
-      {waiting.length > 0 && (
-        <div className="ds-wait">
-          <div className="ds-wh">
-            아직 올리지 않은 부서 <b>{waiting.length}곳</b>
-            <span className="muted sm">첫 자동화를 올리면 위 목록에 들어갑니다</span>
-          </div>
-          <div className="ds-chips">
-            {waiting.map((t) => <button key={t} className="ds-chip" onClick={() => onTeam(t)}>{t}</button>)}
-          </div>
-        </div>
-      )}
+      {/* 부서마다 작은 네모 카드 — 많이 올린 순서, 아직 없는 부서는 뒤에 흐리게 */}
+      <ol className="ds-grid">
+        {[...active, ...waiting].map((t) => {
+          const r = st[t];
+          if (!r) {
+            return (
+              <li key={t}>
+                <button className="ds-card none" onClick={() => onTeam(t)} aria-label={`${t}: 아직 등록 없음`}>
+                  <span className="ds-top"><span className="ds-rank">–</span><span className="ds-name">{t}</span></span>
+                  <span className="ds-big"><b>0</b>건</span>
+                  <span className="ds-bar"><i style={{ width: 0 }} /></span>
+                  <span className="ds-foot">아직 등록 없음</span>
+                </button>
+              </li>
+            );
+          }
+          const k = rank(t);
+          return (
+            <li key={t}>
+              <button className={"ds-card" + (k === 1 ? " first" : "")} onClick={() => onTeam(t)}
+                aria-label={`${k}위 ${t}: ${r.n}건, 전체의 ${pct(r.n)}%, 이번 달 ${r.month}건, 마지막 등록 ${md(r.last)}`}>
+                <span className="ds-top"><span className="ds-rank">{k}</span><span className="ds-name">{t}</span></span>
+                <span className="ds-big"><b>{r.n}</b>건<small>전체의 {pct(r.n)}%</small></span>
+                <span className="ds-bar"><i style={{ width: `${(r.n / max) * 100}%` }} /></span>
+                <span className="ds-foot">
+                  {r.month > 0 ? <b className="ds-new">이번 달 +{r.month}</b> : <span>이번 달 0</span>}
+                  <span>마지막 {md(r.last)}</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
     </section>
   );
 }
