@@ -33,7 +33,7 @@ create table if not exists public.teams (
 );
 insert into public.teams (name, sort) values
   ('영업부', 1), ('재경부', 2), ('인사총무부', 3), ('인테리어부', 4), ('PC가맹부', 5),
-  ('벌툰', 6), ('디자인부', 7), ('마케팅부', 8), ('알앤디', 9)
+  ('벌툰', 6), ('디자인부', 7), ('마케팅부', 8), ('알앤디', 9), ('구매물류부', 10)
 on conflict (name) do update set sort = excluded.sort;
 
 -- 3) 자동화 ----------------------------------------------------------------
