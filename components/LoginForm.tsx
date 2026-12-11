@@ -3,7 +3,7 @@ import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { ALLOWED_DOMAINS, isConfigured } from "@/lib/supabase/env";
 
-export default function LoginForm({ initialError }: { initialError: string }) {
+export default function LoginForm({ initialError, next = "" }: { initialError: string; next?: string }) {
   const [email, setEmail] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
   const [err, setErr] = useState(initialError);
@@ -20,7 +20,7 @@ export default function LoginForm({ initialError }: { initialError: string }) {
     setState("sending");
     const { error } = await createClient().auth.signInWithOtp({
       email: v,
-      options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+      options: { emailRedirectTo: `${window.location.origin}/auth/callback${next ? "?next=" + encodeURIComponent(next) : ""}` },
     });
     if (error) {
       setState("idle");

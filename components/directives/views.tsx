@@ -1,0 +1,468 @@
+"use client";
+// 현황 · 내 할 일 · 지시 대장 · 독려판
+import { useMemo, useState } from "react";
+import {
+  KIND_LABEL, SOURCE_LABEL, STAGE_LABEL, addDays, kstDate, mdLabel, monday, pct, personKey, personName, scoreOf,
+  type Assignment, type Directive, type Kind, type Stage,
+} from "@/lib/dir";
+import { Empty, KindChip, RowLine, bySignal, nudgedToday, useDir, type Row } from "./ctx";
+
+const kindOfRow = (a: Assignment) => (a as Row).d.kind;
+
+function Tile({ n, l, s, tone }: { n: number | string; l: string; s?: string; tone?: "bad" | "warn" | "good" }) {
+  return (
+    <div className={"tile" + (tone ? " t-" + tone : "")}>
+      <div className="l">{l}</div>
+      <div className="n">{n}</div>
+      {s && <div className="s">{s}</div>}
+    </div>
+  );
+}
+
+// 점수 표 한 줄에 쓰는 값
+export type ScoreRow = { key: string; name: string; sub?: string; s: ReturnType<typeof scoreOf>; live: number; late: number };
+
+export function useTeamScores(rows: Row[], asOf?: string) {
+  const { today, rules, teamList } = useDir();
+  const at = asOf ?? today;
+  return useMemo(() => {
+    const list: ScoreRow[] = teamList.map((t) => {
+      const mine = rows.filter((r) => r.team === t);
+      return {
+        key: t, name: t, s: scoreOf(mine, kindOfRow, at, rules),
+        live: mine.filter((r) => r.status !== "done").length,
+        late: mine.filter((r) => r.sig.s === "late").length,
+      };
+    });
+    const ranked = list.filter((x) => !x.s.small).sort((a, b) => b.s.score - a.s.score || a.late - b.late);
+    const small = list.filter((x) => x.s.small);
+    return { ranked, small };
+  }, [rows, teamList, rules, at]);
+}
+
+export function usePeopleScores(rows: Row[]) {
+  const { today, rules } = useDir();
+  return useMemo(() => {
+    const g = new Map<string, Row[]>();
+    for (const r of rows) {
+      if (!r.assignee_name && !r.assignee_email) continue;
+      const k = personKey(r);
+      (g.get(k) ?? g.set(k, []).get(k)!).push(r);
+    }
+    return [...g.entries()]
+      .map(([k, list]) => ({
+        key: k, name: personName(list[0]), sub: list[0].team, s: scoreOf(list, kindOfRow, today, rules),
+        live: list.filter((r) => r.status !== "done").length, late: list.filter((r) => r.sig.s === "late").length,
+      }))
+      .filter((x) => !x.s.small)
+      .sort((a, b) => b.s.score - a.s.score || b.s.n - a.s.n);
+  }, [rows, today, rules]);
+}
+
+// ── 현황 ───────────────────────────────────────────────────────────
+export function Overview({ rows, team }: { rows: Row[]; team: string }) {
+  const { today, rules, go, byDir, directives, openForm, myTeams } = useDir();
+  const live = rows.filter((r) => r.status !== "done");
+  const wk = monday(today);
+  const doneWeek = rows.filter((r) => r.status === "done" && r.done_at && kstDate(r.done_at) >= wk).length;
+  const n = (s: string) => live.filter((r) => r.sig.s === s).length;
+  const late = n("late");
+  const { ranked, small } = useTeamScores(rows);
+  const people = usePeopleScores(rows).slice(0, 5);
+  const longLate = live.filter((r) => r.sig.stage >= 4).sort((a, b) => b.sig.late - a.sig.late);
+  const bossLate = live.filter((r) => r.sig.stage === 3).length;
+  const total = rows.filter((r) => r.due_on && r.due_on < today).length;
+  const recent = directives
+    .filter((d) => d.kind === "chairman" && (!team || (byDir.get(d.id) ?? []).some((r) => r.team === team)))
+    .slice(0, 6);
+
+  if (!rows.length) {
+    return (
+      <section className="panel dstart">
+        <h2>{team ? `${team}에 배정된 일이 아직 없습니다.` : "아직 등록된 지시가 없습니다."}</h2>
+        <ol>
+          <li><b>관리자</b>가 「관리」에서 부서마다 <b>책임자(부본부장)</b>를 정합니다.</li>
+          <li>책임자가 「+ 지시 등록」으로 회장님 지시를 올리고 부서·담당자·기한을 정합니다. 센스톡·회의록에서 모은 후보는 「관리」에서 승인합니다.</li>
+          <li>담당자는 「내 할 일」에서 완료 보고·연장 요청·막힘을 남깁니다. 기한이 지나면 독려판에 단계별로 자동으로 올라옵니다.</li>
+        </ol>
+        <p><button className="btn" onClick={() => openForm({ self: myTeams.length === 0 })}>+ 지시 등록</button></p>
+      </section>
+    );
+  }
+
+  return (
+    <>
+      <div className="tiles">
+        <Tile n={live.length} l="진행 중" s={`완료 제외 · ${team || "전체"}`} />
+        <Tile n={late} l="지연" s={bossLate + longLate.length ? `본부장 보고 ${bossLate} · 장기 ${longLate.length}` : "기한을 넘긴 일"} tone={late ? "bad" : undefined} />
+        <Tile n={n("soon")} l="임박" s={`기한 ${rules.warn_days}일 이내`} tone={n("soon") ? "warn" : undefined} />
+        <Tile n={n("reported")} l="확인 대기" s="완료 보고 후 확인 전" />
+        <Tile n={doneWeek} l="이번 주 완료" s={`${mdLabel(wk)}부터`} tone={doneWeek ? "good" : undefined} />
+        {n("unassigned") > 0 && <Tile n={n("unassigned")} l="배정 필요" s="담당자·기한 없음" tone="warn" />}
+      </div>
+
+      {!team && (
+        <section className="panel">
+          <div className="ph">
+            <h2>부서별 이행 점수</h2>
+            <span className="muted sm">최근 {rules.score_weeks}주 기한 도래 {total}건 기준 · 기한 내 {rules.w_ontime} + 완료 {rules.w_done} + 지연 일수 {rules.w_late} · 회장님 지시 ×{rules.chairman_weight}</span>
+          </div>
+          {ranked.length === 0 ? (
+            <Empty>아직 점수를 낼 만큼 기한이 지난 일이 없습니다. 부서마다 {rules.min_sample}건이 넘으면 순위가 나옵니다.</Empty>
+          ) : (
+            <ol className="ds-grid">
+              {ranked.map((x, i) => (
+                <li key={x.key}>
+                  <button className={"ds-card" + (i === 0 ? " first" : "")} onClick={() => go("list", x.key)}
+                    aria-label={`${i + 1}위 ${x.name}: ${x.s.score}점, 기한 내 ${pct(x.s.ontime)}, 지연 ${x.late}건`}>
+                    <span className="ds-top"><span className="ds-rank">{i + 1}</span><span className="ds-name">{x.name}</span></span>
+                    <span className="ds-big"><b>{x.s.score}</b>점<small>기한 내 {pct(x.s.ontime)}</small></span>
+                    <span className="ds-bar"><i style={{ width: `${x.s.score}%` }} /></span>
+                    <span className="ds-foot">
+                      {x.late > 0 ? <b className="ds-late">지연 {x.late}건</b> : <span>지연 없음</span>}
+                      <span>진행 {x.live}건</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          )}
+          {small.length > 0 && (
+            <p className="muted sm dsmall">
+              표본 부족(기한 도래 {rules.min_sample}건 미만): {small.map((x) => `${x.name}${x.live ? ` 진행 ${x.live}` : ""}${x.late ? ` · 지연 ${x.late}` : ""}`).join(" / ")}
+            </p>
+          )}
+        </section>
+      )}
+
+      <div className="g2">
+        <section className="panel">
+          <div className="ph"><h2>이행 우수</h2><span className="muted sm">담당자별 점수 상위 · {rules.min_sample}건 이상</span></div>
+          {people.length === 0 ? (
+            <Empty>아직 점수를 낼 만큼 쌓인 담당자가 없습니다.</Empty>
+          ) : (
+            <ol className="prank">
+              {people.map((p, i) => (
+                <li key={p.key}>
+                  <span className={"pr-n" + (i === 0 ? " first" : "")}>{i + 1}</span>
+                  <span className="pr-name"><b>{p.name}</b><small>{p.sub}</small></span>
+                  <span className="pr-s"><span><b>{p.s.score}</b> 점</span><small>기한 내 {pct(p.s.ontime)} · {p.s.n}건</small></span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+        <section className="panel">
+          <div className="ph"><h2>장기 지연</h2><span className="muted sm">{rules.company_days}일 이상 · 전사 공유 대상</span></div>
+          {longLate.length === 0 ? <Empty>장기 지연이 없습니다.</Empty> : <ul className="rls">{longLate.slice(0, 8).map((r) => <RowLine key={r.id} r={r} />)}</ul>}
+          {longLate.length > 8 && <button className="lnk" onClick={() => go("nudge")}>독려판에서 {longLate.length}건 모두 보기</button>}
+        </section>
+      </div>
+
+      <section className="panel">
+        <div className="ph"><h2>최근 회장님 지시</h2><button className="lnk" onClick={() => go("list")}>지시 대장 전체</button></div>
+        {recent.length === 0 ? <Empty>아직 회장님 지시가 없습니다.</Empty> : (
+          <ul className="dlist">{recent.map((d) => <DirLine key={d.id} d={d} team={team} />)}</ul>
+        )}
+      </section>
+    </>
+  );
+}
+
+// 지시 한 줄: 진행 막대 + 펼치면 담당 목록
+function DirLine({ d, team, open: open0 = false }: { d: Directive; team?: string; open?: boolean }) {
+  const { byDir, canEdit, openForm } = useDir();
+  const [open, setOpen] = useState(open0);
+  const all = byDir.get(d.id) ?? [];
+  const list = [...all].sort(bySignal);
+  const done = all.filter((r) => r.status === "done").length;
+  const late = all.filter((r) => r.sig.s === "late").length;
+  return (
+    <li className={"dl" + (open ? " open" : "")}>
+      <button className="dl-hit" onClick={() => setOpen(!open)} aria-expanded={open}>
+        <span className="dl-t">
+          <span className="dl-title"><KindChip d={d} />{d.title}</span>
+          <span className="dl-sub">
+            <span>{mdLabel(d.issued_on)}</span>
+            {d.issued_by && <span>{d.issued_by}</span>}
+            <span>{SOURCE_LABEL[d.source]}</span>
+            <span>담당 {all.length}곳{team && all.some((r) => r.team === team) ? ` (${team} 포함)` : ""}</span>
+          </span>
+        </span>
+        <span className="dl-p">
+          {late > 0 && <span className="sig late"><i aria-hidden="true" />지연 {late}</span>}
+          <span className="dl-bar" aria-label={`완료 ${done}/${all.length}`}><i style={{ width: all.length ? `${(done / all.length) * 100}%` : 0 }} /></span>
+          <span className="mono sm">{done}/{all.length}</span>
+        </span>
+      </button>
+      {open && (
+        <div className="dl-b">
+          {d.body && <p className="desc">{d.body}</p>}
+          <div className="frow sm">
+            {d.source_url && <a className="lnk" href={d.source_url} target="_blank" rel="noreferrer">원문 열기 ↗</a>}
+            {canEdit(d) && <button className="lnk" onClick={() => openForm({ directive: d })}>지시 수정·담당 배정</button>}
+          </div>
+          {list.length === 0 ? <Empty>아직 담당이 없습니다. 「지시 수정·담당 배정」에서 부서·담당자·기한을 넣어 주세요.</Empty> : (
+            <ul className="rls">{list.map((r) => <RowLine key={r.id} r={r} />)}</ul>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
+// ── 내 할 일 ───────────────────────────────────────────────────────
+export function MyWork() {
+  const { rows, isMine, today, rules, openRow, openForm, me } = useDir();
+  const mine = rows.filter(isMine);
+  const todo = mine.filter((r) => r.status === "open").sort(bySignal);
+  const waiting = mine.filter((r) => r.status === "reported");
+  const since = addDays(today, -30);
+  const done = mine.filter((r) => r.status === "done" && r.done_at && kstDate(r.done_at) >= since);
+  const nudged = todo.filter((r) => r.nudge_count > 0);
+  const late = todo.filter((r) => r.sig.s === "late").length;
+  const score = scoreOf(mine, kindOfRow, today, rules);
+
+  return (
+    <>
+      <div className="ptitle sub">
+        <div className="pt-l">
+          <h2>{me.email.split("@")[0]} 님의 할 일</h2>
+          <span className="muted sm">담당자 메일이 내 메일과 같은 일이 모입니다. 기한이 지나기 전에 완료 보고나 연장 요청을 남겨 주세요.</span>
+        </div>
+        <button className="btn ghost sm" onClick={() => openForm({ self: true })}>+ 내 업무 추가</button>
+      </div>
+      <div className="tiles">
+        <Tile n={todo.length} l="해야 할 일" />
+        <Tile n={late} l="지연" tone={late ? "bad" : undefined} s={late ? "오늘 처리해 주세요" : "지연 없음"} />
+        <Tile n={waiting.length} l="확인 대기" s="책임자 확인 전" />
+        <Tile n={score.n ? score.score : "—"} l="내 이행 점수" s={score.n ? `최근 ${rules.score_weeks}주 · ${score.n}건 · 기한 내 ${pct(score.ontime)}` : "기한 도래 건 없음"} />
+      </div>
+      {nudged.length > 0 && (
+        <div className="wnote warn">
+          책임자가 <b>{nudged.length}건</b>을 독려했습니다: {nudged.map((r) => `「${r.d.title}」 ${r.nudge_count}회`).join(", ")}. 완료 보고나 연장 요청, 막힘 알리기 중 하나를 남겨 주세요.
+        </div>
+      )}
+      <section className="panel">
+        <div className="ph"><h2>해야 할 일 <small className="cnt">{todo.length}</small></h2></div>
+        {todo.length === 0 ? <Empty>지금 해야 할 일이 없습니다.</Empty> : (
+          <ul className="rls">
+            {todo.map((r) => (
+              <RowLine key={r.id} r={r} showTeam={false} extra={
+                <>
+                  <button className="btn sm" onClick={() => openRow(r.id, "report")}>완료 보고</button>
+                  <button className="btn ghost sm" onClick={() => openRow(r.id, "extend")}>연장</button>
+                  <button className="btn ghost sm" onClick={() => openRow(r.id, "block")}>{r.blocked ? "막힘 수정" : "막힘"}</button>
+                </>
+              } />
+            ))}
+          </ul>
+        )}
+      </section>
+      {waiting.length > 0 && (
+        <section className="panel">
+          <div className="ph"><h2>확인 대기 <small className="cnt">{waiting.length}</small></h2><span className="muted sm">책임자가 확인하면 완료로 바뀝니다.</span></div>
+          <ul className="rls">{waiting.map((r) => <RowLine key={r.id} r={r} showTeam={false} />)}</ul>
+        </section>
+      )}
+      {done.length > 0 && (
+        <section className="panel">
+          <div className="ph"><h2>최근 30일 완료 <small className="cnt">{done.length}</small></h2></div>
+          <ul className="rls">{done.map((r) => <RowLine key={r.id} r={r} showTeam={false} />)}</ul>
+        </section>
+      )}
+    </>
+  );
+}
+
+// ── 지시 대장 ──────────────────────────────────────────────────────
+type StateF = "" | "late" | "open" | "done" | "unassigned";
+export function Ledger({ team }: { team: string }) {
+  const { directives, byDir } = useDir();
+  const [q, setQ] = useState("");
+  const [kind, setKind] = useState<"" | Kind>("");
+  const [st, setSt] = useState<StateF>("");
+  const [limit, setLimit] = useState(60);
+
+  const list = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    return directives.filter((d) => {
+      const rs = (byDir.get(d.id) ?? []).filter((r) => !team || r.team === team);
+      if (team && !rs.length) return false;
+      if (kind && d.kind !== kind) return false;
+      if (st === "late" && !rs.some((r) => r.sig.s === "late")) return false;
+      if (st === "open" && !rs.some((r) => r.status !== "done")) return false;
+      if (st === "done" && (!rs.length || rs.some((r) => r.status !== "done"))) return false;
+      if (st === "unassigned" && rs.length && !rs.some((r) => r.sig.s === "unassigned")) return false;
+      if (s) {
+        const hay = [d.title, d.body, d.issued_by, ...rs.flatMap((r) => [r.team, r.assignee_name, r.assignee_email, r.criteria])]
+          .filter(Boolean).join(" ").toLowerCase();
+        if (!hay.includes(s)) return false;
+      }
+      return true;
+    });
+  }, [directives, byDir, team, q, kind, st]);
+
+  return (
+    <section className="board">
+      <div className="bh">
+        <h2>지시 대장 <small>{list.length}건</small></h2>
+        <div className="tools">
+          <input className="search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="지시·담당자·부서 검색" aria-label="검색" />
+          <select value={kind} onChange={(e) => setKind(e.target.value as "" | Kind)} aria-label="구분">
+            <option value="">구분 전체</option>
+            {(Object.keys(KIND_LABEL) as Kind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
+          </select>
+          <select value={st} onChange={(e) => setSt(e.target.value as StateF)} aria-label="상태">
+            <option value="">상태 전체</option><option value="late">지연 있음</option><option value="open">진행 중</option>
+            <option value="done">모두 완료</option><option value="unassigned">배정 필요</option>
+          </select>
+        </div>
+      </div>
+      {list.length === 0 ? <p className="bempty">조건에 맞는 지시가 없습니다.</p> : (
+        <ul className="dlist">{list.slice(0, limit).map((d) => <DirLine key={d.id} d={d} team={team} />)}</ul>
+      )}
+      {list.length > limit && <div className="foot"><button className="btn ghost sm" onClick={() => setLimit(limit + 60)}>더 보기 ({list.length - limit}건 남음)</button></div>}
+    </section>
+  );
+}
+
+// ── 독려판 ─────────────────────────────────────────────────────────
+export function NudgeBoard({ rows }: { rows: Row[] }) {
+  const { rules, isLead, run, batch, openRow, today, teamList, myTeams } = useDir();
+  const [busy, setBusy] = useState("");
+  const live = rows.filter((r) => r.status !== "done");
+  const late = live.filter((r) => r.sig.s === "late").sort(bySignal);
+  const reported = live.filter((r) => r.status === "reported");
+  const ext = live.filter((r) => r.ext_due);
+  const blocked = live.filter((r) => r.blocked);
+  const unassigned = live.filter((r) => r.sig.s === "unassigned");
+  const canNudge = (r: Row) => isLead(r.team) && !nudgedToday(r, today);
+
+  async function nudgeAll(list: Row[], key: string) {
+    const targets = list.filter(canNudge);
+    if (!targets.length) return;
+    setBusy(key);
+    await batch(targets.map((r) => ({ fn: "dir_nudge", args: { p_id: r.id } })), (ok) => `${ok}건을 독려했습니다.`);
+    setBusy("");
+  }
+
+  const stages: Stage[] = [4, 3, 2, 1];
+  const stageHelp: Record<number, string> = {
+    4: `${rules.company_days}일 이상 · 전사 장기 지연으로 공유`,
+    3: `${rules.boss_days}일 이상 · 본부장 주간 보고에 자동으로 올라갑니다`,
+    2: `${rules.dept_days}일 이상 · 부서 지연 명단`,
+    1: `기한을 넘긴 일`,
+  };
+  const teamLate = teamList
+    .map((t) => ({ t, list: late.filter((r) => r.team === t) }))
+    .filter((x) => x.list.length)
+    .sort((a, b) => b.list.length - a.list.length);
+
+  const nudgeBtn = (r: Row) =>
+    isLead(r.team) ? (
+      <button className="btn sm" disabled={!canNudge(r) || busy !== ""} onClick={() => run("dir_nudge", { p_id: r.id }, `${personName(r)} 님을 독려했습니다.`)}>
+        {nudgedToday(r, today) ? "오늘 독려함" : "독려"}
+      </button>
+    ) : null;
+
+  return (
+    <>
+      <div className="wnote">
+        독려는 이 사이트 안에서만 합니다. 「독려」를 누르면 담당자의 「내 할 일」 맨 위에 독려 표시가 뜨고 횟수가 쌓입니다(하루 한 번).
+        {myTeams.length === 0 && " 독려와 확인은 부서 책임자만 할 수 있습니다."}
+      </div>
+
+      {teamLate.length > 0 && (
+        <section className="panel">
+          <div className="ph"><h2>부서 지연 명단</h2><span className="muted sm">지연이 많은 부서부터</span></div>
+          <table className="dtable">
+            <thead><tr><th>부서</th><th>지연</th><th>{STAGE_LABEL[2]}</th><th>{STAGE_LABEL[3]}</th><th>{STAGE_LABEL[4]}</th><th>담당자</th></tr></thead>
+            <tbody>
+              {teamLate.map(({ t, list }) => (
+                <tr key={t}>
+                  <th>{t}</th>
+                  <td className="mono">{list.length}</td>
+                  <td className="mono">{list.filter((r) => r.sig.stage === 2).length}</td>
+                  <td className="mono">{list.filter((r) => r.sig.stage === 3).length}</td>
+                  <td className="mono">{list.filter((r) => r.sig.stage === 4).length}</td>
+                  <td>{[...new Set(list.map(personName))].join(", ")}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
+
+      {stages.map((s) => {
+        const list = late.filter((r) => r.sig.stage === s);
+        if (!list.length) return null;
+        const n = list.filter(canNudge).length;
+        return (
+          <section key={s} className={"panel stage s" + s}>
+            <div className="ph">
+              <h2>{STAGE_LABEL[s]} <small className="cnt">{list.length}</small></h2>
+              <span className="muted sm">{stageHelp[s]}</span>
+              {n > 0 && (
+                <button className="btn sm" disabled={busy !== ""} onClick={() => nudgeAll(list, "s" + s)}>
+                  {busy === "s" + s ? "독려 중…" : `독려할 수 있는 ${n}건 모두 독려`}
+                </button>
+              )}
+            </div>
+            <ul className="rls">{list.map((r) => <RowLine key={r.id} r={r} extra={nudgeBtn(r)} />)}</ul>
+          </section>
+        );
+      })}
+
+      {reported.length > 0 && (
+        <section className="panel">
+          <div className="ph"><h2>완료 확인 대기 <small className="cnt">{reported.length}</small></h2><span className="muted sm">책임자가 확인하면 완료로 셉니다.</span></div>
+          <ul className="rls">
+            {reported.map((r) => (
+              <RowLine key={r.id} r={r} extra={isLead(r.team) && (
+                <>
+                  <button className="btn sm" onClick={() => run("dir_confirm", { p_id: r.id, p_ok: true, p_note: null }, "완료로 확인했습니다.")}>확인</button>
+                  <button className="btn ghost sm" onClick={() => openRow(r.id, "reject")}>보완 요청</button>
+                </>
+              )} />
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {ext.length > 0 && (
+        <section className="panel">
+          <div className="ph"><h2>연장 요청 <small className="cnt">{ext.length}</small></h2></div>
+          <ul className="rls">
+            {ext.map((r) => (
+              <RowLine key={r.id} r={r} extra={isLead(r.team) && (
+                <>
+                  <button className="btn sm" onClick={() => run("dir_extend_decide", { p_id: r.id, p_ok: true }, `기한을 ${mdLabel(r.ext_due)}로 바꿨습니다.`)}>승인</button>
+                  <button className="btn ghost sm" onClick={() => run("dir_extend_decide", { p_id: r.id, p_ok: false }, "연장 요청을 거절했습니다.")}>거절</button>
+                </>
+              )} />
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {blocked.length > 0 && (
+        <section className="panel">
+          <div className="ph"><h2>막힘 <small className="cnt">{blocked.length}</small></h2><span className="muted sm">다른 부서·결정이 필요한 일</span></div>
+          <ul className="rls">{blocked.map((r) => <RowLine key={r.id} r={r} extra={<span className="bnote">{r.blocked}</span>} />)}</ul>
+        </section>
+      )}
+
+      {unassigned.length > 0 && (
+        <section className="panel">
+          <div className="ph"><h2>배정 필요 <small className="cnt">{unassigned.length}</small></h2><span className="muted sm">담당자나 기한이 비어 있어 지연을 셀 수 없습니다.</span></div>
+          <ul className="rls">{unassigned.map((r) => <RowLine key={r.id} r={r} />)}</ul>
+        </section>
+      )}
+
+      {!late.length && !reported.length && !ext.length && !blocked.length && !unassigned.length && (
+        <section className="panel"><Empty>지금 독려하거나 확인할 일이 없습니다.</Empty></section>
+      )}
+    </>
+  );
+}
