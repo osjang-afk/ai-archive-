@@ -7,7 +7,7 @@ import { Sig, nudgedToday, useDir, type Act, type Row } from "./ctx";
 const fmt = (s: string | null) => (s ? new Date(s).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
 
 export function RowDrawer({ r, act, onAct, onClose }: { r: Row; act: Act; onAct: (a: Act) => void; onClose: () => void }) {
-  const { isMine, isLead, canEdit, openForm, run, today, isAdmin, me } = useDir();
+  const { isMine, isLead, canEdit, openForm, run, today, isAdmin, rules } = useDir();
   const mine = isMine(r), lead = isLead(r.team), open = r.status !== "done";
   const [url, setUrl] = useState(r.report_url ?? "");
   const [note, setNote] = useState(r.report_note ?? "");
@@ -45,7 +45,7 @@ export function RowDrawer({ r, act, onAct, onClose }: { r: Row; act: Act; onAct:
           </div>
           <h2 id="rd-t">{d.title}</h2>
           <div className="dw-meta">
-            <span>{mdLabel(d.issued_on)} · {d.issued_by || "지시자 미기재"} · {SOURCE_LABEL[d.source]}</span>
+            <span>{mdLabel(d.issued_on)} · {d.issued_by || "지시자 미기재"} · {SOURCE_LABEL[d.source]}{d.created_name ? ` · 올린 사람 ${d.created_name}` : ""}</span>
             {d.source_url && <a className="lnk" href={d.source_url} target="_blank" rel="noreferrer">원문 열기 ↗</a>}
           </div>
         </div>
@@ -68,7 +68,7 @@ export function RowDrawer({ r, act, onAct, onClose }: { r: Row; act: Act; onAct:
           {(mine || lead) && open && (
             <div className="acts">
               <button className={"btn sm" + (act === "report" ? "" : " ghost")} onClick={() => onAct(act === "report" ? "" : "report")}>완료 보고</button>
-              <button className={"btn sm" + (act === "extend" ? "" : " ghost")} onClick={() => onAct(act === "extend" ? "" : "extend")}>{lead ? "기한 변경" : "연장 요청"}</button>
+              <button className={"btn sm" + (act === "extend" ? "" : " ghost")} onClick={() => onAct(act === "extend" ? "" : "extend")}>연장 요청</button>
               <button className={"btn sm" + (act === "block" ? "" : " ghost")} onClick={() => onAct(act === "block" ? "" : "block")}>{r.blocked ? "막힘 수정" : "막힘 알리기"}</button>
               {lead && (
                 <button className="btn ghost sm" disabled={busy || nudgedToday(r, today)} onClick={() => go("dir_nudge", { p_id: r.id }, `${personName(r)} 님을 독려했습니다.`)}>
@@ -79,17 +79,17 @@ export function RowDrawer({ r, act, onAct, onClose }: { r: Row; act: Act; onAct:
           )}
 
           {act === "report" && (
-            <form className="actf" onSubmit={(e) => { e.preventDefault(); go("dir_report", { p_id: r.id, p_url: url, p_note: note }, lead ? "완료로 처리했습니다." : "완료 보고를 올렸습니다. 책임자가 확인하면 완료로 바뀝니다."); }}>
+            <form className="actf" onSubmit={(e) => { e.preventDefault(); go("dir_report", { p_id: r.id, p_url: url, p_note: note }, rules.confirm_required ? "완료 보고를 올렸습니다. 책임자가 확인하면 완료로 바뀝니다." : "완료로 처리했습니다."); }}>
               <label className="fld"><span>산출물 링크</span><input type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https:// (문서·사이트·센스톡 글)" maxLength={2000} /></label>
               <label className="fld"><span>결과 한 줄</span><input type="text" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="무엇을 했는지 한 줄로" /></label>
               <div className="frow"><button className="btn sm" disabled={busy}>보고하기</button><span className="muted sm">링크나 결과 중 하나는 적어 주세요.</span></div>
             </form>
           )}
           {act === "extend" && (
-            <form className="actf" onSubmit={(e) => { e.preventDefault(); go("dir_extend", { p_id: r.id, p_due: due, p_reason: reason }, lead ? "기한을 바꿨습니다." : "연장을 요청했습니다. 책임자가 승인하면 기한이 바뀝니다."); }}>
+            <form className="actf" onSubmit={(e) => { e.preventDefault(); go("dir_extend", { p_id: r.id, p_due: due, p_reason: reason }, "연장을 요청했습니다. 독려판에서 승인하면 기한이 바뀝니다."); }}>
               <label className="fld"><span>새 기한</span><input type="date" value={due} min={today} onChange={(e) => setDue(e.target.value)} required /></label>
               <label className="fld"><span>사유 *</span><input type="text" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} required /></label>
-              <div className="frow"><button className="btn sm" disabled={busy}>{lead ? "기한 바꾸기" : "연장 요청"}</button></div>
+              <div className="frow"><button className="btn sm" disabled={busy}>연장 요청</button></div>
             </form>
           )}
           {act === "block" && (
@@ -126,7 +126,7 @@ export function RowDrawer({ r, act, onAct, onClose }: { r: Row; act: Act; onAct:
 
           <div className="frow sp-edit">
             {canEdit(d) && <button className="btn ghost sm" onClick={() => { onClose(); openForm({ directive: d }); }}>지시 수정·담당 배정</button>}
-            {(isAdmin || (d.created_email ?? "").toLowerCase() === me.email) && (
+            {isAdmin && (
               <button className="kdel" disabled={busy} onClick={() => {
                 if (confirm("이 지시와 모든 담당을 지울까요? 되돌릴 수 없습니다.")) go("dir_delete", { p_id: d.id }, "지시를 지웠습니다.").then(onClose);
               }}>지시 지우기</button>
