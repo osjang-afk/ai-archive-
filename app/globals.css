@@ -407,7 +407,8 @@ html{scroll-behavior:smooth}
 /* ── 지시 이행 (/directives) ───────────────────────────────────────── */
 input[type=date],input[type=email],input[type=number]{font:inherit;font-size:14px;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:8px 10px;width:100%}
 input:disabled{opacity:.6}
-.dgate{max-width:560px;margin:8vh auto;display:grid;gap:12px}.dgate p{margin:0}
+.whoBtn{font-size:13px}.whoBtn u{color:var(--accent);margin-left:4px}
+.home span{white-space:nowrap}
 .ptitle.sub{margin:0}.ptitle.sub h2{font-size:18px}
 .vtabs{display:flex;gap:2px;border-bottom:1px solid var(--line2);margin-bottom:12px;overflow-x:auto;scrollbar-width:none;align-items:flex-end}
 .vtab{flex:none;border:0;background:none;padding:10px 14px;font-weight:600;font-size:14px;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;display:inline-flex;gap:6px;align-items:center}
@@ -503,7 +504,7 @@ input:disabled{opacity:.6}
 .vmeta small{font-weight:400}
 .mdl.wide{width:min(860px,calc(100vw - 24px))}
 .arows{display:grid;gap:10px}
-.arow{display:grid;grid-template-columns:130px 1fr 1.3fr 140px auto;gap:6px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--bg)}
+.arow{display:grid;grid-template-columns:140px 1fr 150px auto;gap:6px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--bg)}
 .arow .acrit{grid-column:1/-2}
 .arow .kdel{grid-column:-2/-1;min-height:30px}
 .aquick{display:flex;gap:2px}

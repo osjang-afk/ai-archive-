@@ -6,16 +6,39 @@ import { DEFAULT_RULES, KIND_LABEL, SOURCE_LABEL, mdLabel, type Intake, type Rul
 import { Empty, useDir } from "./ctx";
 
 export function Admin({ intake }: { intake: Intake[] }) {
-  const { isAdmin, isLead } = useDir();
-  const mine = intake.filter((i) => isAdmin || !i.team || isLead(i.team));
+  const { isAdmin } = useDir();
   return (
     <>
-      <IntakeList list={mine} />
+      <IntakeList list={intake} />
+      <AdminKey />
       {isAdmin && <LeadsAdmin />}
       {isAdmin && <RulesAdmin />}
       {isAdmin && <TokenAdmin />}
-      {!isAdmin && <div className="wnote">운영 규칙·책임자·수집 열쇠는 사이트 관리자만 바꿀 수 있습니다.</div>}
     </>
+  );
+}
+
+// 관리 열쇠: 운영 규칙·책임자·수집 열쇠·지시 지우기에만 필요합니다 (로그인 대신)
+function AdminKey() {
+  const { isAdmin, adminKey, setAdminKey } = useDir();
+  const [v, setV] = useState("");
+  if (isAdmin) {
+    return (
+      <div className="wnote">
+        관리 열쇠가 맞습니다. 이 브라우저에서 운영 규칙·책임자·수집 열쇠를 바꿀 수 있습니다.{" "}
+        <button className="lnk" onClick={() => setAdminKey("")}>이 브라우저에서 열쇠 지우기</button>
+      </div>
+    );
+  }
+  return (
+    <section className="panel">
+      <div className="ph"><h2>관리 열쇠</h2><span className="muted sm">운영 규칙·부서 책임자·수집 열쇠를 바꾸거나 지시를 지울 때만 필요합니다. 등록·보고·독려는 열쇠 없이 됩니다.</span></div>
+      <form className="frow" onSubmit={(e) => { e.preventDefault(); if (v.trim()) setAdminKey(v); }}>
+        <input type="password" value={v} onChange={(e) => setV(e.target.value)} placeholder="관리 열쇠" aria-label="관리 열쇠" style={{ maxWidth: 280 }} autoComplete="off" />
+        <button className="btn sm">확인</button>
+        {adminKey && <span className="muted sm">확인 중…</span>}
+      </form>
+    </section>
   );
 }
 
@@ -65,7 +88,7 @@ function LeadsAdmin() {
     <section className="panel">
       <div className="ph">
         <h2>부서 책임자</h2>
-        <span className="muted sm">책임자는 그 부서에 지시를 배정하고, 완료 확인·연장 승인·독려를 합니다. 한 사람이 여러 부서를 맡을 수 있습니다.</span>
+        <span className="muted sm">부서별 책임자(부본부장)를 적어 두면 현황과 보고서에서 누가 챙기는지 보입니다. 한 사람이 여러 부서를 맡을 수 있습니다.</span>
       </div>
       <table className="dtable">
         <thead><tr><th>부서</th><th>책임자</th></tr></thead>
@@ -76,12 +99,12 @@ function LeadsAdmin() {
               <tr key={t}>
                 <th>{t}</th>
                 <td>
-                  {ls.length === 0 ? <span className="muted">없음 — 이 부서는 관리자만 배정할 수 있습니다</span> : (
+                  {ls.length === 0 ? <span className="muted">없음</span> : (
                     <span className="chips">
                       {ls.map((l) => (
                         <span key={l.email} className="chip2">
-                          {l.email.split("@")[0]} · {l.role}
-                          <button className="lnk" aria-label={`${l.email} 빼기`} onClick={() => run("dir_lead_set", { p_email: l.email, p_team: t, p_role: l.role, p_on: false }, "책임자에서 뺐습니다.")}>✕</button>
+                          {l.email.includes("@") ? l.email.split("@")[0] : l.email} · {l.role}
+                          <button className="lnk" aria-label={`${l.email} 빼기`} onClick={() => run("dir_lead_set", { p_who: l.email, p_team: t, p_role: l.role, p_on: false }, "책임자에서 뺐습니다.")}>✕</button>
                         </span>
                       ))}
                     </span>
@@ -94,10 +117,10 @@ function LeadsAdmin() {
       </table>
       <form className="frow addlead" onSubmit={async (e) => {
         e.preventDefault();
-        if (!/^[^@\s]+@[^@\s]+$/.test(email.trim()) || !team) return;
-        if (await run("dir_lead_set", { p_email: email.trim(), p_team: team, p_role: role, p_on: true }, `${team} 책임자로 넣었습니다.`)) setEmail("");
+        if (!email.trim() || !team) return;
+        if (await run("dir_lead_set", { p_who: email.trim(), p_team: team, p_role: role, p_on: true }, `${team} 책임자로 넣었습니다.`)) setEmail("");
       }}>
-        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="회사 메일" aria-label="책임자 메일" required />
+        <input type="text" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="이름 (또는 메일)" aria-label="책임자 이름" maxLength={80} required />
         <select value={team} onChange={(e) => setTeam(e.target.value)} aria-label="부서" required>
           <option value="">부서 선택</option>
           {teamList.map((t) => <option key={t} value={t}>{t}</option>)}

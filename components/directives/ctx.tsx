@@ -1,7 +1,6 @@
 "use client";
 // 지시 이행 화면들이 함께 쓰는 것: 한 줄(담당 + 지시 + 신호등), 권한, 작은 표시 부품
 import { createContext, useContext } from "react";
-import type { Me } from "@/components/shared";
 import {
   KIND_LABEL, SIGNAL_LABEL, STAGE_LABEL, mdLabel, personName, signalOf,
   type Assignment, type Directive, type Intake, type Lead, type Rules, type Signal,
@@ -22,15 +21,20 @@ export type Act = "" | "report" | "extend" | "block" | "reject";
 // 지시 등록 양식을 열 때 넘기는 값
 export type FormInit = { directive?: Directive | null; intake?: Intake | null; self?: boolean };
 
+export type Who = { name: string; team: string };
+
 export type Ctx = {
   today: string;
   rules: Rules;
-  me: Me;
-  isAdmin: boolean;
+  me: Who | null; // 이 브라우저에서 고른 「내 이름」 (로그인 없음)
+  isAdmin: boolean; // 관리 열쇠가 맞을 때
+  adminKey: string;
+  setAdminKey: (k: string) => void;
+  askName: () => void; // 내 이름 고르기 창 열기
   teamList: string[];
   leads: Lead[];
-  myTeams: string[]; // 내가 책임자인 부서 (관리자는 전 부서)
-  isLead: (team: string) => boolean;
+  myTeams: string[]; // 행동할 수 있는 부서 (로그인이 없어 전 부서)
+  isLead: (team: string) => boolean; // 로그인이 없어 누구나 확인·독려할 수 있습니다
   isMine: (a: Assignment) => boolean;
   canEdit: (d: Directive) => boolean;
   rows: Row[]; // 담당 전체

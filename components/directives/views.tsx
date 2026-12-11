@@ -61,7 +61,7 @@ export function usePeopleScores(rows: Row[]) {
 
 // ── 현황 ───────────────────────────────────────────────────────────
 export function Overview({ rows, team }: { rows: Row[]; team: string }) {
-  const { today, rules, go, byDir, directives, openForm, myTeams } = useDir();
+  const { today, rules, go, byDir, directives, openForm } = useDir();
   const live = rows.filter((r) => r.status !== "done");
   const wk = monday(today);
   const doneWeek = rows.filter((r) => r.status === "done" && r.done_at && kstDate(r.done_at) >= wk).length;
@@ -81,11 +81,11 @@ export function Overview({ rows, team }: { rows: Row[]; team: string }) {
       <section className="panel dstart">
         <h2>{team ? `${team}에 배정된 일이 아직 없습니다.` : "아직 등록된 지시가 없습니다."}</h2>
         <ol>
-          <li><b>관리자</b>가 「관리」에서 부서마다 <b>책임자(부본부장)</b>를 정합니다.</li>
-          <li>책임자가 「+ 지시 등록」으로 회장님 지시를 올리고 부서·담당자·기한을 정합니다. 센스톡·회의록에서 모은 후보는 「관리」에서 승인합니다.</li>
+          <li>오른쪽 위 <b>내 이름 정하기</b>로 이름을 정합니다. 로그인은 필요 없습니다.</li>
+          <li>「+ 지시 등록」으로 회장님 지시를 올리고 부서·담당자·기한을 정합니다. 센스톡·회의록에서 모은 후보는 「관리」에서 승인합니다.</li>
           <li>담당자는 「내 할 일」에서 완료 보고·연장 요청·막힘을 남깁니다. 기한이 지나면 독려판에 단계별로 자동으로 올라옵니다.</li>
         </ol>
-        <p><button className="btn" onClick={() => openForm({ self: myTeams.length === 0 })}>+ 지시 등록</button></p>
+        <p><button className="btn" onClick={() => openForm({})}>+ 지시 등록</button></p>
       </section>
     );
   }
@@ -213,7 +213,7 @@ function DirLine({ d, team, open: open0 = false }: { d: Directive; team?: string
 
 // ── 내 할 일 ───────────────────────────────────────────────────────
 export function MyWork() {
-  const { rows, isMine, today, rules, openRow, openForm, me } = useDir();
+  const { rows, isMine, today, rules, openRow, openForm, me, askName } = useDir();
   const mine = rows.filter(isMine);
   const todo = mine.filter((r) => r.status === "open").sort(bySignal);
   const waiting = mine.filter((r) => r.status === "reported");
@@ -223,12 +223,22 @@ export function MyWork() {
   const late = todo.filter((r) => r.sig.s === "late").length;
   const score = scoreOf(mine, kindOfRow, today, rules);
 
+  if (!me) {
+    return (
+      <section className="panel dstart">
+        <h2>내 이름을 먼저 정해 주세요.</h2>
+        <p className="muted">로그인 대신 이 브라우저에 이름을 기억합니다. 담당자 이름과 같은 일이 「내 할 일」에 모입니다.</p>
+        <p><button className="btn" onClick={askName}>내 이름 정하기</button></p>
+      </section>
+    );
+  }
+
   return (
     <>
       <div className="ptitle sub">
         <div className="pt-l">
-          <h2>{me.email.split("@")[0]} 님의 할 일</h2>
-          <span className="muted sm">담당자 메일이 내 메일과 같은 일이 모입니다. 기한이 지나기 전에 완료 보고나 연장 요청을 남겨 주세요.</span>
+          <h2>{me.name} 님의 할 일{me.team && <small className="muted"> · {me.team}</small>}</h2>
+          <span className="muted sm">담당자 이름이 내 이름과 같은 일이 모입니다. 기한이 지나기 전에 완료 보고나 연장 요청을 남겨 주세요.</span>
         </div>
         <button className="btn ghost sm" onClick={() => openForm({ self: true })}>+ 내 업무 추가</button>
       </div>
@@ -329,7 +339,7 @@ export function Ledger({ team }: { team: string }) {
 
 // ── 독려판 ─────────────────────────────────────────────────────────
 export function NudgeBoard({ rows }: { rows: Row[] }) {
-  const { rules, isLead, run, batch, openRow, today, teamList, myTeams } = useDir();
+  const { rules, isLead, run, batch, openRow, today, teamList } = useDir();
   const [busy, setBusy] = useState("");
   const live = rows.filter((r) => r.status !== "done");
   const late = live.filter((r) => r.sig.s === "late").sort(bySignal);
@@ -370,7 +380,6 @@ export function NudgeBoard({ rows }: { rows: Row[] }) {
     <>
       <div className="wnote">
         독려는 이 사이트 안에서만 합니다. 「독려」를 누르면 담당자의 「내 할 일」 맨 위에 독려 표시가 뜨고 횟수가 쌓입니다(하루 한 번).
-        {myTeams.length === 0 && " 독려와 확인은 부서 책임자만 할 수 있습니다."}
       </div>
 
       {teamLate.length > 0 && (
@@ -405,7 +414,7 @@ export function NudgeBoard({ rows }: { rows: Row[] }) {
               <span className="muted sm">{stageHelp[s]}</span>
               {n > 0 && (
                 <button className="btn sm" disabled={busy !== ""} onClick={() => nudgeAll(list, "s" + s)}>
-                  {busy === "s" + s ? "독려 중…" : `독려할 수 있는 ${n}건 모두 독려`}
+                  {busy === "s" + s ? "독려 중…" : `${n}건 모두 독려`}
                 </button>
               )}
             </div>

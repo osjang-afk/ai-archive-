@@ -13,6 +13,7 @@ export type Directive = {
   issued_by: string | null;
   issued_on: string; // YYYY-MM-DD
   created_email: string | null;
+  created_name?: string | null;
   created_at: string;
 };
 

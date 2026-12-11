@@ -13,12 +13,7 @@ export const SITE = "부서별 AI 자동화 모음";
 export const BOSS_EMAIL = "boss@isens.camp";
 export const SKILL = "youtube-visual-manual";
 // 첫 화면은 전체 대시보드, 부서별 화면은 /depts
-// 지시 이행(/directives)은 회장님 지시가 부서·사람별로 어떻게 이행되는지 관리합니다(로그인 필요).
-export const PAGES = {
-  dashboard: { href: "/", label: "전체 대시보드" },
-  depts: { href: "/depts", label: "부서별 자동화" },
-  directives: { href: "/directives", label: "지시 이행" },
-} as const;
+export const PAGES = { dashboard: { href: "/", label: "전체 대시보드" }, depts: { href: "/depts", label: "부서별 자동화" } } as const;
 export type Page = keyof typeof PAGES;
 export type Pub = (path: string) => string;
 export type Me = { id: string; email: string };
@@ -156,9 +151,6 @@ export function Gnb({
             {p === "depts" && (
               <svg className="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg>
             )}
-            {p === "directives" && (
-              <svg className="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 11l2 2 4-4" /><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 17h8" /></svg>
-            )}
             {PAGES[p].label}
           </Link>
         ))}
@@ -170,7 +162,7 @@ export function Gnb({
         {signedIn ? (
           <form action="/auth/signout" method="post"><button className="gbtn">로그아웃</button></form>
         ) : (
-          <a className="gbtn" href={page === "directives" ? "/login?next=/directives" : "/login"}>로그인</a>
+          <a className="gbtn" href="/login">로그인</a>
         )}
       </div>
     </header>
