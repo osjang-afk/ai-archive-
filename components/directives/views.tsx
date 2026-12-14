@@ -7,6 +7,7 @@ import {
 } from "@/lib/dir";
 import { Empty, KindChip, RowLine, bySignal, nudgedToday, useDir, type Row } from "./ctx";
 import { Sprout, Weather, skyOf, SKY_LABEL } from "./deco";
+import { Journey } from "./admin";
 
 const kindOfRow = (a: Assignment) => (a as Row).d.kind;
 
@@ -125,6 +126,8 @@ export function Overview({ rows, team }: { rows: Row[]; team: string }) {
 
   if (!rows.length) {
     return (
+      <>
+      <Journey />
       <section className="panel dstart">
         <h2>{team ? `${team}에 배정된 일이 아직 없습니다.` : "아직 등록된 지시가 없습니다."}</h2>
         <ol>
@@ -134,6 +137,7 @@ export function Overview({ rows, team }: { rows: Row[]; team: string }) {
         </ol>
         <p><button className="btn" onClick={() => openForm({})}>+ 지시 등록</button></p>
       </section>
+      </>
     );
   }
 
@@ -147,6 +151,8 @@ export function Overview({ rows, team }: { rows: Row[]; team: string }) {
         <Tile icon="done" n={doneWeek} l="이번 주 완료" s={`${mdLabel(wk)}부터`} tone={doneWeek ? "good" : undefined} />
         {n("unassigned") > 0 && <Tile icon="need" n={n("unassigned")} l="배정 필요" s="담당자·기한 없음" tone="warn" />}
       </div>
+
+      {!team && <Journey />}
 
       {(showTeam || showPeople) && <WeekStars rows={rows} showTeam={showTeam && !team} showPeople={showPeople} />}
 

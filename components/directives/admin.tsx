@@ -106,6 +106,48 @@ function IntakeList({ list }: { list: Intake[] }) {
   );
 }
 
+// 첫 화면: 지시가 끝까지 가는 길 (기획 영상의 흐름을 지금 숫자와 함께)
+export function Journey() {
+  const { rules, today, rows, directives, intakeN, go } = useDir();
+  const live = rows.filter((r) => r.status !== "done");
+  const c = (s: string) => live.filter((r) => r.sig.s === s).length;
+  const green = c("ok") + c("reported");
+  const dmNow = rows.filter((r) => dmDue(r, today, rules)).length;
+  const step = ROADMAP.filter((x) => x.d <= today).length;
+  const hm = (h: number) => `${h < 12 ? "오전" : "오후"} ${h % 12 === 0 ? 12 : h % 12}시`;
+  const steps: { ic: string; t: string; s: string; n: string; go: () => void }[] = [
+    { ic: "📥", t: "모으기", s: `매일 ${hm(rules.collect_hour)} · 센스톡 과업·회의록·회장님 메시지·직접 입력`, n: `후보 ${intakeN}건`, go: () => go("admin") },
+    { ic: "✅", t: "사람이 한 번 확인", s: "AI가 모은 지시는 부본부장 승인 뒤 대장에", n: intakeN ? `승인 대기 ${intakeN}` : "대기 없음", go: () => go("admin") },
+    { ic: "📒", t: "지시 대장", s: "누가 · 언제까지 · 무엇이 끝인지 한 줄로", n: `지시 ${directives.length} · 담당 ${rows.length}`, go: () => go("list") },
+    { ic: "🚦", t: "신호등", s: `잘 가면 초록 · ${rules.warn_days}일 전 노랑 · 넘기면 빨강`, n: `🟢${green} 🟡${c("soon")} 🔴${c("late")}`, go: () => go("nudge") },
+    { ic: "💬", t: "알아서 챙기기", s: `만기 ${rules.dm_before_days}일 전부터 ${rules.dm_every_hours}시간마다 센스톡 · ${rules.dept_days}·${rules.boss_days}·${rules.company_days}일 계단`, n: rules.dm_on ? `알릴 차례 ${dmNow}` : "센스톡 연동 준비 중", go: () => go("nudge") },
+    { ic: "📄", t: "월요일 보고서", s: `매주 월요일 ${hm(rules.report_hour)} · 끝낸 일·늦은 일·막힌 일·판단 필요`, n: "지난주 보고서 보기", go: () => go("report") },
+  ];
+  return (
+    <section className="panel journey">
+      <div className="ph"><h2>지시가 끝까지 가는 길</h2><span className="muted sm">지시는 한 번, 챙기는 건 사이트가 매일.</span></div>
+      <ol className="jr">
+        {steps.map((x, i) => (
+          <li key={x.t}>
+            <button className="jr-s" onClick={x.go}>
+              <span className="jr-ic" aria-hidden="true">{x.ic}</span>
+              <span className="jr-k">{i + 1}</span>
+              <b>{x.t}</b>
+              <small>{x.s}</small>
+              <em>{x.n}</em>
+            </button>
+          </li>
+        ))}
+      </ol>
+      <div className="jr-road">
+        {ROADMAP.map((x, k) => (
+          <span key={x.d} className={k < step ? "done" : k === step ? "next" : ""}>{mdLabel(x.d)} {x.l}</span>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 // 자동으로 도는 일과 운영 일정 (기획 영상 「지시는 한 번, 챙기는 건 매일」)
 const ROADMAP = [
   { d: "2026-12-15", l: "개발 2주", s: "사이트 만들기" },

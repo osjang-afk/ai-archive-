@@ -167,7 +167,7 @@ export default function Directives({ directives, assignments, intake, leads, rul
   );
 
   const ctx: Ctx = {
-    today, rules, me, isAdmin, adminKey, teamList, leads, myTeams: teamList,
+    today, rules, me, isAdmin, adminKey, teamList, leads, myTeams: teamList, intakeN: intake.length, lastCollect,
     isLead: () => true, isMine, canEdit: () => true, rows, byDir, directives, run, batch, rpc, go,
     notify: setToast,
     setAdminKey: (k) => writeLocal(KEY, k.trim()),
