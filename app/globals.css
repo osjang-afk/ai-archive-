@@ -746,3 +746,24 @@ input:disabled{opacity:.6}
 .st-list li{display:inline-flex;gap:8px;align-items:center;padding:6px 12px;border-radius:999px;background:var(--good-soft);color:var(--fg);font-size:13px}
 .st-list li b{font-family:var(--f-mono);color:var(--good)}
 .st-list li.top{background:linear-gradient(90deg,var(--good-soft),color-mix(in oklab,var(--sun,#f6b94a) 25%,var(--good-soft)));font-weight:700}
+
+/* 첫 화면: 지시가 끝까지 가는 길 */
+.jr{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;counter-reset:j}
+.jr li{position:relative}
+.jr li+li::before{content:"";position:absolute;left:-9px;top:34px;width:8px;height:2px;background:var(--accent-line)}
+.jr-s{position:relative;width:100%;height:100%;display:flex;flex-direction:column;gap:4px;align-items:flex-start;text-align:left;font:inherit;color:inherit;cursor:pointer;
+  border:0;border-radius:16px;padding:14px 12px 12px;background:var(--surface2);transition:transform .2s,background .2s}
+.jr-s:hover{transform:translateY(-3px);background:var(--accent-soft)}
+.jr-ic{font-size:24px;line-height:1;margin-bottom:4px}
+.jr-k{position:absolute;right:10px;top:10px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;background:var(--surface);color:var(--muted)}
+.jr-s b{font-size:14px;color:var(--ink)}
+.jr-s small{font-size:11.5px;color:var(--muted);line-height:1.45;word-break:keep-all}
+.jr-s em{margin-top:auto;padding-top:6px;font-style:normal;font-size:12px;font-weight:700;color:var(--accent2)}
+.jr-road{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;font-size:12px}
+.jr-road span{padding:4px 10px;border-radius:999px;background:var(--surface2);color:var(--muted)}
+.jr-road span.done{background:var(--good-soft);color:var(--good)}
+.jr-road span.next{background:var(--accent-soft);color:var(--accent2);font-weight:700}
+.jr-road span+span::before{content:"→ ";opacity:.5}
+@media (max-width:1100px){.jr{grid-template-columns:repeat(3,minmax(0,1fr))}.jr li+li::before{display:none}}
+@media (max-width:600px){.jr{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.dirx .dstart ol{text-align:left;justify-self:center;max-width:640px}

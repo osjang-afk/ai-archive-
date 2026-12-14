@@ -33,6 +33,8 @@ export type Ctx = {
   askName: () => void; // 내 이름 고르기 창 열기
   teamList: string[];
   leads: Lead[];
+  intakeN: number; // 승인을 기다리는 수집 후보
+  lastCollect: string | null; // 마지막으로 후보가 들어온 때
   myTeams: string[]; // 행동할 수 있는 부서 (로그인이 없어 전 부서)
   isLead: (team: string) => boolean; // 로그인이 없어 누구나 확인·독려할 수 있습니다
   isMine: (a: Assignment) => boolean;
