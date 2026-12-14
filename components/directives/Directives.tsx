@@ -49,7 +49,7 @@ const longDate = (d: string) => `${Number(d.slice(5, 7))}월 ${Number(d.slice(8,
 const ACTOR_FNS = new Set(["dir_report", "dir_confirm", "dir_reopen", "dir_extend", "dir_extend_decide", "dir_block", "dir_nudge", "dir_intake_reject"]);
 const KEY_FNS = new Set(["dir_delete", "dir_token_new", "dir_token_clear", "dir_set_rules", "dir_lead_set"]);
 
-export default function Directives({ directives, assignments, intake, leads, rules, teamList, loadError, today }: DirData) {
+export default function Directives({ directives, assignments, intake, leads, rules, teamList, loadError, lastCollect, today }: DirData) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
   const [pending, startTransition] = useTransition();
@@ -297,7 +297,7 @@ export default function Directives({ directives, assignments, intake, leads, rul
             {view === "list" && <Ledger team={team} />}
             {view === "nudge" && <NudgeBoard rows={scoped} />}
             {view === "report" && <WeeklyReport rows={scoped} team={team} />}
-            {view === "admin" && <Admin intake={intake} />}
+            {view === "admin" && <Admin intake={intake} lastCollect={lastCollect} />}
           </div>
         </main>
       </div>

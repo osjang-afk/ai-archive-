@@ -39,6 +39,8 @@ export type Assignment = {
   ext_reason: string | null;
   nudge_count: number;
   last_nudged_at: string | null;
+  dm_count?: number; // 센스톡으로 알린 횟수
+  last_dm_at?: string | null;
   created_at: string;
 };
 
@@ -54,11 +56,21 @@ export type Rules = {
   score_weeks: number;
   min_sample: number;
   confirm_required: boolean;
+  rank_scope: "all" | "team" | "admin"; // 순위 공개: 모두 · 부서 순위만 · 관리자만
+  task_scope: "all" | "direct"; // 개별 업무: 센스톡 과업 전체 · 직접 올린 일만
+  confirm_by: "lead" | "issuer"; // 완료 확인: 부서 책임자 · 지시한 사람
+  dm_on: boolean; // 센스톡 개인 메시지 독려
+  dm_before_days: number;
+  dm_every_hours: number;
+  collect_hour: number; // 매일 수집 시각
+  report_hour: number; // 월요일 보고서 시각
 };
 
 export const DEFAULT_RULES: Rules = {
   warn_days: 2, dept_days: 3, boss_days: 7, company_days: 14,
   w_ontime: 60, w_done: 20, w_late: 20, chairman_weight: 2, score_weeks: 4, min_sample: 3, confirm_required: true,
+  rank_scope: "all", task_scope: "all", confirm_by: "lead",
+  dm_on: false, dm_before_days: 1, dm_every_hours: 4, collect_hour: 7, report_hour: 8,
 };
 
 export type Lead = { email: string; team: string; role: string };
@@ -155,3 +167,32 @@ export function scoreOf(list: Assignment[], kindOf: (a: Assignment) => Kind, tod
 export const pct = (x: number) => `${Math.round(x * 100)}%`;
 export const personKey = (a: Assignment) => (a.assignee_email ? a.assignee_email.toLowerCase() : `${a.team}/${a.assignee_name ?? ""}`);
 export const personName = (a: Assignment) => a.assignee_name || (a.assignee_email ? a.assignee_email.split("@")[0] : "담당 미정");
+
+// ── 같은 지시 찾기: 띄어쓰기·문장부호를 빼고 두 글자씩 겹치는 정도 (0~1) ──────────
+export const normTitle = (t: string) => t.toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, "");
+function bigrams(t: string) {
+  const s = normTitle(t);
+  const out = new Set<string>();
+  for (let i = 0; i < s.length - 1; i++) out.add(s.slice(i, i + 2));
+  if (s.length === 1) out.add(s);
+  return out;
+}
+export function similar(a: string, b: string) {
+  const x = bigrams(a), y = bigrams(b);
+  if (!x.size || !y.size) return 0;
+  let n = 0;
+  for (const g of x) if (y.has(g)) n++;
+  return (2 * n) / (x.size + y.size);
+}
+
+// 센스톡 알림 차례: 만기 dm_before_days 일 전부터, 지난 알림에서 dm_every_hours 시간이 지났으면
+export function dmDue(a: Assignment, today: string, r: Rules, now = Date.now()) {
+  if (a.status !== "open" || !a.due_on || !hasOwner(a)) return false;
+  if (days(today, a.due_on) > r.dm_before_days) return false;
+  return !a.last_dm_at || now - Date.parse(a.last_dm_at) >= r.dm_every_hours * 36e5 - 3e5;
+}
+export function dmText(title: string, due: string, today: string) {
+  const left = days(today, due);
+  const when = left > 0 ? `기한이 ${left}일 남았습니다(${mdLabel(due)})` : left === 0 ? "기한이 오늘입니다" : `기한(${mdLabel(due)})이 ${-left}일 지났습니다`;
+  return `[회장님 지시 이행] 「${title}」 ${when}. 끝났으면 완료 보고를, 사정이 있으면 연장 요청이나 막힘 알림을 남겨 주세요.`;
+}
