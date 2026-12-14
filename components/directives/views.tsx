@@ -75,9 +75,40 @@ export function usePeopleScores(rows: Row[]) {
   }, [rows, today, rules]);
 }
 
+// ── 이번 주 이행 우수: 이번 주에 기한 안에 끝낸 부서와 사람 (사실만 적습니다) ─────
+function WeekStars({ rows, showTeam, showPeople }: { rows: Row[]; showTeam: boolean; showPeople: boolean }) {
+  const { today } = useDir();
+  const wk = monday(today);
+  const good = rows.filter((r) => r.reported_at && r.due_on && kstDate(r.reported_at) >= wk && kstDate(r.reported_at) <= r.due_on);
+  const tally = (key: (r: Row) => string) => {
+    const m = new Map<string, number>();
+    for (const r of good) m.set(key(r), (m.get(key(r)) ?? 0) + 1);
+    return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
+  };
+  const teams = tally((r) => r.team);
+  const people = tally((r) => `${personName(r)} · ${r.team}`);
+  return (
+    <section className="panel stars">
+      <div className="ph"><h2>이번 주 이행 우수</h2><span className="muted sm">{mdLabel(wk)}부터 기한 안에 끝낸 일 · 잘한 사람은 칭찬해요</span></div>
+      {good.length === 0 ? <Empty>이번 주에 기한 안에 끝낸 일이 아직 없어요. 첫 번째 주인공이 되어 보세요.</Empty> : (
+        <div className="st-wrap">
+          {showTeam && teams.length > 0 && (
+            <div><h3>부서</h3><ul className="st-list">{teams.map(([k, n], i) => <li key={k} className={i === 0 ? "top" : ""}><span>{i === 0 ? "🏅 " : ""}{k}</span><b>{n}건</b></li>)}</ul></div>
+          )}
+          {showPeople && (
+            <div><h3>담당자</h3><ul className="st-list">{people.map(([k, n], i) => <li key={k} className={i === 0 ? "top" : ""}><span>{i === 0 ? "🌟 " : ""}{k}</span><b>{n}건</b></li>)}</ul></div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
 // ── 현황 ───────────────────────────────────────────────────────────
 export function Overview({ rows, team }: { rows: Row[]; team: string }) {
-  const { today, rules, go, byDir, directives, openForm } = useDir();
+  const { today, rules, go, byDir, directives, openForm, isAdmin } = useDir();
+  const showTeam = rules.rank_scope !== "admin" || isAdmin; // 순위 공개 범위 (관리 › 시작 전에 정할 세 가지)
+  const showPeople = rules.rank_scope === "all" || isAdmin;
   const live = rows.filter((r) => r.status !== "done");
   const wk = monday(today);
   const doneWeek = rows.filter((r) => r.status === "done" && r.done_at && kstDate(r.done_at) >= wk).length;
@@ -117,7 +148,9 @@ export function Overview({ rows, team }: { rows: Row[]; team: string }) {
         {n("unassigned") > 0 && <Tile icon="need" n={n("unassigned")} l="배정 필요" s="담당자·기한 없음" tone="warn" />}
       </div>
 
-      {!team && (
+      {(showTeam || showPeople) && <WeekStars rows={rows} showTeam={showTeam && !team} showPeople={showPeople} />}
+
+      {!team && showTeam && (
         <section className="panel">
           <div className="ph">
             <h2>부서별 이행 점수</h2>
@@ -154,8 +187,10 @@ export function Overview({ rows, team }: { rows: Row[]; team: string }) {
 
       <div className="g2">
         <section className="panel">
-          <div className="ph"><h2>이행 우수</h2><span className="muted sm">담당자별 점수 상위 · {rules.min_sample}건 이상</span></div>
-          {people.length === 0 ? (
+          <div className="ph"><h2>담당자 이행 점수</h2><span className="muted sm">점수 상위 · {rules.min_sample}건 이상</span></div>
+          {!showPeople ? (
+            <Empty>담당자 순위는 {rules.rank_scope === "team" ? "공개하지 않기로 했어요. 부서 순위만 봅니다" : "관리자만 봅니다"}.</Empty>
+          ) : people.length === 0 ? (
             <Empty>아직 점수를 낼 만큼 쌓인 담당자가 없습니다.</Empty>
           ) : (
             <ol className="prank">
@@ -396,9 +431,40 @@ export function NudgeBoard({ rows }: { rows: Row[] }) {
 
   return (
     <>
-      <div className="wnote">
-        독려는 이 사이트 안에서만 합니다. 「독려」를 누르면 담당자의 「내 할 일」 맨 위에 독려 표시가 뜨고 횟수가 쌓입니다(하루 한 번).
-      </div>
+      <section className="panel ladder">
+        <div className="ph"><h2>늦어지면 한 계단씩</h2><span className="muted sm">기본값이며 관리 › 운영 규칙에서 바꿀 수 있어요.</span></div>
+        <ol className="ld">
+          {[
+            { k: "1", t: "담당자", s: rules.dm_on ? `만기 ${rules.dm_before_days}일 전부터 센스톡 알림 · 화면이 빨개짐` : "화면이 빨개지고 「내 할 일」 맨 위에", n: late.filter((r) => r.sig.stage === 1).length },
+            { k: "2", t: `${rules.dept_days}일 · 부서`, s: "부서 전체가 보는 지연 명단", n: late.filter((r) => r.sig.stage === 2).length },
+            { k: "3", t: `${rules.boss_days}일 · 본부장`, s: "본부장 주간 보고에 자동 포함", n: late.filter((r) => r.sig.stage === 3).length },
+            { k: "4", t: `${rules.company_days}일 · 전사`, s: "현황 첫 화면 장기 지연", n: late.filter((r) => r.sig.stage === 4).length },
+          ].map((x) => (
+            <li key={x.k} className={"ld-s s" + x.k + (x.n ? " has" : "")}>
+              <b>{x.t}</b><small>{x.s}</small><span className="ld-n">{x.n}건</span>
+            </li>
+          ))}
+        </ol>
+        <p className="muted sm">「독려」를 누르면 담당자의 「내 할 일」 맨 위에 독려 표시가 뜨고 횟수가 쌓입니다(하루 한 번). 담당자는 사정이 있으면 연장 요청이나 막힘 알림을 남길 수 있어요.</p>
+      </section>
+
+      {(blocked.length > 0 || ext.length > 0) && (
+        <section className="panel judge">
+          <div className="ph"><h2>본부장 판단 필요 <small className="cnt">{blocked.length + ext.length}</small></h2><span className="muted sm">막힌 일과 연장 요청은 이 칸으로 바로 옵니다.</span></div>
+          <ul className="rls">
+            {blocked.map((r) => <RowLine key={"b" + r.id} r={r} extra={<span className="bnote">막힘 · {r.blocked}</span>} />)}
+            {ext.map((r) => (
+              <RowLine key={"e" + r.id} r={r} extra={
+                <>
+                  <span className="bnote ext">연장 {mdLabel(r.ext_due)}까지{r.ext_reason ? ` · ${r.ext_reason}` : ""}</span>
+                  {isLead(r.team) && <button className="btn sm" onClick={() => run("dir_extend_decide", { p_id: r.id, p_ok: true }, `기한을 ${mdLabel(r.ext_due)}로 바꿨습니다.`)}>승인</button>}
+                  {isLead(r.team) && <button className="btn ghost sm" onClick={() => run("dir_extend_decide", { p_id: r.id, p_ok: false }, "연장 요청을 거절했습니다.")}>거절</button>}
+                </>
+              } />
+            ))}
+          </ul>
+        </section>
+      )}
 
       {teamLate.length > 0 && (
         <section className="panel">
@@ -454,29 +520,6 @@ export function NudgeBoard({ rows }: { rows: Row[] }) {
               )} />
             ))}
           </ul>
-        </section>
-      )}
-
-      {ext.length > 0 && (
-        <section className="panel">
-          <div className="ph"><h2>연장 요청 <small className="cnt">{ext.length}</small></h2></div>
-          <ul className="rls">
-            {ext.map((r) => (
-              <RowLine key={r.id} r={r} extra={isLead(r.team) && (
-                <>
-                  <button className="btn sm" onClick={() => run("dir_extend_decide", { p_id: r.id, p_ok: true }, `기한을 ${mdLabel(r.ext_due)}로 바꿨습니다.`)}>승인</button>
-                  <button className="btn ghost sm" onClick={() => run("dir_extend_decide", { p_id: r.id, p_ok: false }, "연장 요청을 거절했습니다.")}>거절</button>
-                </>
-              )} />
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {blocked.length > 0 && (
-        <section className="panel">
-          <div className="ph"><h2>막힘 <small className="cnt">{blocked.length}</small></h2><span className="muted sm">다른 부서·결정이 필요한 일</span></div>
-          <ul className="rls">{blocked.map((r) => <RowLine key={r.id} r={r} extra={<span className="bnote">{r.blocked}</span>} />)}</ul>
         </section>
       )}
 

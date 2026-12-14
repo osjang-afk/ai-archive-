@@ -31,7 +31,7 @@
    - Redirect URLs: `https://배포주소/auth/callback`, `http://localhost:3000/auth/callback`
 5. **Authentication → Emails → SMTP Settings**: 회사 메일 서버(SMTP)를 연결하세요.
    Supabase 기본 메일 발송은 시간당 몇 통으로 제한되어 여러 명이 쓰기 어렵습니다.
-6. 지시 이행 화면을 쓰려면 `supabase/directives.sql`, `supabase/directives_open.sql` 을 차례로 실행합니다(schema.sql 다음).
+6. 지시 이행 화면을 쓰려면 `supabase/directives.sql`, `supabase/directives_open.sql`, `supabase/directives_auto.sql` 을 차례로 실행합니다(schema.sql 다음).
    관리 열쇠는 SQL Editor 에서 만듭니다: `insert into public.dir_admin_keys (key_hash) values (public.key_hash('긴-비밀-문자열'));`
 7. **Project Settings → API** 에서 `Project URL` 과 `anon`(또는 publishable) 키를 복사해 둡니다.
 
@@ -69,6 +69,7 @@ npm run dev                  # http://localhost:3000
 | `proxy.ts` | 로그인 세션 갱신 |
 | `supabase/schema.sql` | 표·권한(RLS)·첨부 파일 저장소 설정 |
 | `supabase/directives.sql`, `directives_open.sql` | 지시 이행 표·권한·처리 함수(dir_*), 로그인 없이 쓰기 |
+| `supabase/directives_auto.sql` | 기획 영상 반영: 정할 세 가지·센스톡 알림 규칙, 같은 지시 묶기, 센스톡 알림 목록(dir_dm_queue·dir_dm_sent) |
 | `app/directives`, `lib/loadDir.ts` | 지시 이행 독립 화면 |
 | `lib/dir.ts` | 신호등·독려 단계·이행 점수 계산 |
 | `components/directives/` | 현황·내 할 일·지시 대장·독려판·주간 보고·관리 |

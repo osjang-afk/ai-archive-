@@ -7,7 +7,7 @@ import { Sig, nudgedToday, useDir, type Act, type Row } from "./ctx";
 const fmt = (s: string | null) => (s ? new Date(s).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
 
 export function RowDrawer({ r, act, onAct, onClose }: { r: Row; act: Act; onAct: (a: Act) => void; onClose: () => void }) {
-  const { isMine, isLead, canEdit, openForm, run, today, isAdmin, rules } = useDir();
+  const { isMine, isLead, canEdit, openForm, run, today, isAdmin, rules, leads } = useDir();
   const mine = isMine(r), lead = isLead(r.team), open = r.status !== "done";
   const [url, setUrl] = useState(r.report_url ?? "");
   const [note, setNote] = useState(r.report_note ?? "");
@@ -32,6 +32,10 @@ export function RowDrawer({ r, act, onAct, onClose }: { r: Row; act: Act; onAct:
   }
 
   const d = r.d;
+  const teamLeads = leads.filter((l) => l.team === r.team).map((l) => (l.email.includes("@") ? l.email.split("@")[0] : l.email));
+  const confirmer = rules.confirm_by === "issuer"
+    ? `지시한 사람${d.issued_by ? ` (${d.issued_by})` : d.created_name ? ` (${d.created_name})` : ""}이 확인하면 완료`
+    : `부서 책임자${teamLeads.length ? ` (${teamLeads.join(", ")})` : ""}가 확인하면 완료`;
   return (
     <>
       <div className="dw-scrim" onClick={onClose} />
@@ -57,6 +61,8 @@ export function RowDrawer({ r, act, onAct, onClose }: { r: Row; act: Act; onAct:
             <dt>기한</dt><dd>{mdLabel(r.due_on)}{r.ext_count > 0 && <small className="muted"> 처음 {mdLabel(r.first_due)} · 연장 {r.ext_count}회</small>}</dd>
             {r.criteria && (<><dt>완료 기준</dt><dd>{r.criteria}</dd></>)}
             {r.nudge_count > 0 && (<><dt>독려</dt><dd>{r.nudge_count}회 · 마지막 {fmt(r.last_nudged_at)}</dd></>)}
+            {(r.dm_count ?? 0) > 0 && (<><dt>센스톡 알림</dt><dd>{r.dm_count}회 · 마지막 {fmt(r.last_dm_at ?? null)}</dd></>)}
+            {rules.confirm_required && (<><dt>완료 확인</dt><dd>{confirmer}</dd></>)}
             {r.reported_at && (<><dt>완료 보고</dt><dd>{fmt(r.reported_at)}{r.confirmed_by && <small className="muted"> · 확인 {r.confirmed_by.split("@")[0]}</small>}</dd></>)}
             {r.report_url && (<><dt>산출물</dt><dd><a className="lnk" href={r.report_url} target="_blank" rel="noreferrer">{r.report_url}</a></dd></>)}
             {r.report_note && (<><dt>결과</dt><dd>{r.report_note}</dd></>)}

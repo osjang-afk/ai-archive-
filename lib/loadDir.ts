@@ -11,6 +11,7 @@ export type DirData = {
   rules: Rules;
   teamList: string[];
   loadError: string;
+  lastCollect: string | null; // 마지막으로 후보가 들어온 때
   today: string; // 한국 날짜 YYYY-MM-DD (서버에서 정해 화면과 어긋나지 않게)
 };
 
@@ -20,7 +21,7 @@ export async function loadDirectives(): Promise<DirData | null> {
   if (!isConfigured) return null;
 
   const supabase = await createClient();
-  const [t, d, a, i, l, r] = await Promise.all([
+  const [t, d, a, i, l, r, lc] = await Promise.all([
     supabase.from("teams").select("name").order("sort").order("name"),
     supabase.from("directives").select("id,title,body,kind,source,source_url,issued_by,issued_on,created_email,created_name,created_at")
       .order("issued_on", { ascending: false }).order("created_at", { ascending: false }).limit(3000),
@@ -29,6 +30,7 @@ export async function loadDirectives(): Promise<DirData | null> {
       .eq("status", "pending").order("created_at", { ascending: false }).limit(300),
     supabase.from("dir_leads").select("email,team,role"),
     supabase.from("dir_rules").select("*").eq("id", 1).maybeSingle(),
+    supabase.from("dir_intake").select("created_at").order("created_at", { ascending: false }).limit(1),
   ]);
   const err = t.error || d.error || a.error || i.error || l.error || r.error;
   return {
@@ -39,6 +41,7 @@ export async function loadDirectives(): Promise<DirData | null> {
     leads: (l.data ?? []) as Lead[],
     rules: { ...DEFAULT_RULES, ...((r.data ?? {}) as Partial<Rules>) },
     loadError: err ? "데이터를 불러오지 못했습니다. DB 스키마(supabase/directives.sql, directives_open.sql)를 실행했는지 확인해 주세요." : "",
+    lastCollect: (lc.data?.[0]?.created_at as string | undefined) ?? null,
     today: kstDate(),
   };
 }
