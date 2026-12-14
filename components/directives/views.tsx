@@ -6,12 +6,28 @@ import {
   type Assignment, type Directive, type Kind, type Stage,
 } from "@/lib/dir";
 import { Empty, KindChip, RowLine, bySignal, nudgedToday, useDir, type Row } from "./ctx";
+import { Sprout, Weather, skyOf, SKY_LABEL } from "./deco";
 
 const kindOfRow = (a: Assignment) => (a as Row).d.kind;
 
-function Tile({ n, l, s, tone }: { n: number | string; l: string; s?: string; tone?: "bad" | "warn" | "good" }) {
+function TeamSky({ rows, team }: { rows: Row[]; team: string }) {
+  const sky = skyOf(rows.filter((r) => r.team === team));
+  return <span className="ds-wx" title={SKY_LABEL[sky]}><Weather sky={sky} size={30} /></span>;
+}
+
+const TILE_ICON: Record<string, React.ReactNode> = {
+  run: <path d="M5 12h10M11 6l6 6-6 6" />,
+  late: <><circle cx="12" cy="13" r="7" /><path d="M12 9v4l2.5 2M9 3h6" /></>,
+  soon: <><path d="M12 3v3M5.6 5.6l2 2M3 12h3" /><circle cx="13" cy="13" r="6" /></>,
+  wait: <><rect x="5" y="4" width="14" height="16" rx="3" /><path d="M9 9h6M9 13h4" /></>,
+  done: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  need: <><circle cx="12" cy="9" r="3.5" /><path d="M5 20c1-4 4-6 7-6s6 2 7 6" /></>,
+  score: <path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7Z" />,
+};
+function Tile({ n, l, s, tone, icon }: { n: number | string; l: string; s?: string; tone?: "bad" | "warn" | "good"; icon?: string }) {
   return (
     <div className={"tile" + (tone ? " t-" + tone : "")}>
+      {icon && <svg className="t-ic" viewBox="0 0 24 24" aria-hidden="true">{TILE_ICON[icon]}</svg>}
       <div className="l">{l}</div>
       <div className="n">{n}</div>
       {s && <div className="s">{s}</div>}
@@ -93,12 +109,12 @@ export function Overview({ rows, team }: { rows: Row[]; team: string }) {
   return (
     <>
       <div className="tiles">
-        <Tile n={live.length} l="진행 중" s={`완료 제외 · ${team || "전체"}`} />
-        <Tile n={late} l="지연" s={bossLate + longLate.length ? `본부장 보고 ${bossLate} · 장기 ${longLate.length}` : "기한을 넘긴 일"} tone={late ? "bad" : undefined} />
-        <Tile n={n("soon")} l="임박" s={`기한 ${rules.warn_days}일 이내`} tone={n("soon") ? "warn" : undefined} />
-        <Tile n={n("reported")} l="확인 대기" s="완료 보고 후 확인 전" />
-        <Tile n={doneWeek} l="이번 주 완료" s={`${mdLabel(wk)}부터`} tone={doneWeek ? "good" : undefined} />
-        {n("unassigned") > 0 && <Tile n={n("unassigned")} l="배정 필요" s="담당자·기한 없음" tone="warn" />}
+        <Tile icon="run" n={live.length} l="진행 중" s={`완료 제외 · ${team || "전체"}`} />
+        <Tile icon="late" n={late} l="지연" s={bossLate + longLate.length ? `본부장 보고 ${bossLate} · 장기 ${longLate.length}` : "기한을 넘긴 일"} tone={late ? "bad" : undefined} />
+        <Tile icon="soon" n={n("soon")} l="임박" s={`기한 ${rules.warn_days}일 이내`} tone={n("soon") ? "warn" : undefined} />
+        <Tile icon="wait" n={n("reported")} l="확인 대기" s="완료 보고 후 확인 전" />
+        <Tile icon="done" n={doneWeek} l="이번 주 완료" s={`${mdLabel(wk)}부터`} tone={doneWeek ? "good" : undefined} />
+        {n("unassigned") > 0 && <Tile icon="need" n={n("unassigned")} l="배정 필요" s="담당자·기한 없음" tone="warn" />}
       </div>
 
       {!team && (
@@ -115,7 +131,8 @@ export function Overview({ rows, team }: { rows: Row[]; team: string }) {
                 <li key={x.key}>
                   <button className={"ds-card" + (i === 0 ? " first" : "")} onClick={() => go("list", x.key)}
                     aria-label={`${i + 1}위 ${x.name}: ${x.s.score}점, 기한 내 ${pct(x.s.ontime)}, 지연 ${x.late}건`}>
-                    <span className="ds-top"><span className="ds-rank">{i + 1}</span><span className="ds-name">{x.name}</span></span>
+                    <span className="ds-top"><span className="ds-rank">{i + 1}</span><span className="ds-name">{x.name}</span>
+                      <TeamSky rows={rows} team={x.key} /></span>
                     <span className="ds-big"><b>{x.s.score}</b>점<small>기한 내 {pct(x.s.ontime)}</small></span>
                     <span className="ds-bar"><i style={{ width: `${x.s.score}%` }} /></span>
                     <span className="ds-foot">
@@ -226,6 +243,7 @@ export function MyWork() {
   if (!me) {
     return (
       <section className="panel dstart">
+        <Sprout size={72} />
         <h2>내 이름을 먼저 정해 주세요.</h2>
         <p className="muted">로그인 대신 이 브라우저에 이름을 기억합니다. 담당자 이름과 같은 일이 「내 할 일」에 모입니다.</p>
         <p><button className="btn" onClick={askName}>내 이름 정하기</button></p>
@@ -243,10 +261,10 @@ export function MyWork() {
         <button className="btn ghost sm" onClick={() => openForm({ self: true })}>+ 내 업무 추가</button>
       </div>
       <div className="tiles">
-        <Tile n={todo.length} l="해야 할 일" />
-        <Tile n={late} l="지연" tone={late ? "bad" : undefined} s={late ? "오늘 처리해 주세요" : "지연 없음"} />
-        <Tile n={waiting.length} l="확인 대기" s="책임자 확인 전" />
-        <Tile n={score.n ? score.score : "—"} l="내 이행 점수" s={score.n ? `최근 ${rules.score_weeks}주 · ${score.n}건 · 기한 내 ${pct(score.ontime)}` : "기한 도래 건 없음"} />
+        <Tile icon="run" n={todo.length} l="해야 할 일" />
+        <Tile icon="late" n={late} l="지연" tone={late ? "bad" : undefined} s={late ? "오늘 처리해 주세요" : "지연 없음"} />
+        <Tile icon="wait" n={waiting.length} l="확인 대기" s="책임자 확인 전" />
+        <Tile icon="score" n={score.n ? score.score : "—"} l="내 이행 점수" s={score.n ? `최근 ${rules.score_weeks}주 · ${score.n}건 · 기한 내 ${pct(score.ontime)}` : "기한 도래 건 없음"} />
       </div>
       {nudged.length > 0 && (
         <div className="wnote warn">

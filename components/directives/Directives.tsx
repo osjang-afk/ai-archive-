@@ -5,15 +5,15 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import ThemeToggle from "@/components/ThemeToggle";
 import type { DirData } from "@/lib/loadDir";
-import { signalOf, type Assignment } from "@/lib/dir";
+import { kstDate, signalOf, type Assignment } from "@/lib/dir";
 import { DirCtx, VIEWS, type Act, type Ctx, type FormInit, type Row, type View, type Who } from "./ctx";
 import { Overview, MyWork, Ledger, NudgeBoard } from "./views";
 import { WeeklyReport } from "./report";
 import { Admin } from "./admin";
 import { DirectiveForm } from "./form";
 import { RowDrawer } from "./drawer";
+import { Celebrate, SKY_LABEL, SKY_LINE, Tree, Weather, lineOf, skyOf, useGreeting } from "./deco";
 
 const subscribeHash = (cb: () => void) => {
   window.addEventListener("hashchange", cb);
@@ -27,7 +27,7 @@ const parseHash = (h: string) => {
 };
 
 // 이 브라우저에 기억하는 값 (내 이름, 관리 열쇠)
-const ME = "dir.me", KEY = "dir.adminKey", EVT = "dir.local";
+const ME = "dir.me", KEY = "dir.adminKey", THEME = "dir.theme", EVT = "dir.local";
 const readLocal = (k: string) => { try { return localStorage.getItem(k) ?? ""; } catch { return ""; } };
 const writeLocal = (k: string, v: string) => {
   try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch {}
@@ -41,6 +41,9 @@ const subscribeLocal = (cb: () => void) => {
 const parseWho = (raw: string): Who | null => {
   try { const v = JSON.parse(raw); return v && typeof v.name === "string" && v.name ? { name: v.name, team: v.team ?? "" } : null; } catch { return null; }
 };
+
+const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
+const longDate = (d: string) => `${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일 ${WEEK[new Date(d + "T00:00:00Z").getUTCDay()]}요일`;
 
 // 이름이 있어야 하는 함수, 관리 열쇠가 있어야 하는 함수
 const ACTOR_FNS = new Set(["dir_report", "dir_confirm", "dir_reopen", "dir_extend", "dir_extend_decide", "dir_block", "dir_nudge", "dir_intake_reject"]);
@@ -74,6 +77,15 @@ export default function Directives({ directives, assignments, intake, leads, rul
     return () => { live = false; };
   }, [adminKey, supabase]);
   const [naming, setNaming] = useState(false);
+  // 밝게·어둡게 (이 화면만 따로 기억, 기본은 밝게)
+  const theme = useSyncExternalStore(subscribeLocal, () => (readLocal(THEME) === "dark" ? "dark" : "light"), () => "light");
+  const greeting = useGreeting();
+  const [party, setParty] = useState(0);
+  useEffect(() => {
+    if (!party) return;
+    const t = setTimeout(() => setParty(0), 3200);
+    return () => clearTimeout(t);
+  }, [party]);
 
   const hash = useSyncExternalStore(subscribeHash, hashSnap, () => "");
   const { v: hv, t: ht } = parseHash(hash);
@@ -132,7 +144,10 @@ export default function Directives({ directives, assignments, intake, leads, rul
     async (fn: string, args: Record<string, unknown>, ok: string) => {
       const { error } = await rpc(fn, args);
       setToast(error || ok);
-      if (!error) refresh();
+      if (!error) {
+        refresh();
+        if (fn === "dir_report" || (fn === "dir_confirm" && args.p_ok)) setParty(Date.now());
+      }
       return !error;
     },
     [rpc, refresh],
@@ -168,12 +183,18 @@ export default function Directives({ directives, assignments, intake, leads, rul
   const waitN = rows.filter((r) => r.status === "reported" || r.ext_due).length;
   const openRow = openId ? rows.find((r) => r.id === openId) ?? null : null;
   const teamTabs = view !== "my" && view !== "admin";
+  const sky = skyOf(rows);
+  const month = today.slice(0, 7);
+  const doneMonth = rows.filter((r) => r.status === "done" && r.done_at && kstDate(r.done_at).slice(0, 7) === month).length;
+  const donePct = rows.length ? rows.filter((r) => r.status === "done").length / rows.length : 0;
 
   return (
     <DirCtx.Provider value={ctx}>
+     <div className={"dirx " + theme}>
+      <div className="dx-bg" aria-hidden="true"><i /><i /><i /></div>
       <header className="gnb">
         <button className="home" onClick={() => go("overview", "")}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 11l2 2 4-4" /><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 17h8" /></svg>
+          <svg className="dx-logo" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" /><path d="M16 24V13" /><path d="M16 17c-1-5-5-7-9-6 1 5 5 7 9 6Z" /><path d="M16 13c1-6 6-8 10-7-1 5-5 8-10 7Z" /></svg>
           <span>회장님 지시 이행 관리</span>
         </button>
         <div className="gright">
@@ -181,23 +202,48 @@ export default function Directives({ directives, assignments, intake, leads, rul
             {me ? <><b>{me.name}</b>{me.team && <span className="gl"> · {me.team}</span>} <u>바꾸기</u></> : <b>내 이름 정하기</b>}
           </button>
           {isAdmin && <span className="me">관리자</span>}
-          <ThemeToggle />
+          <div className="modeSw" role="group" aria-label="화면 밝기">
+            <button className={theme === "light" ? "on" : ""} aria-pressed={theme === "light"} onClick={() => writeLocal(THEME, "")}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" /><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" /></svg>
+              <span className="gl">밝게</span>
+            </button>
+            <button className={theme === "dark" ? "on" : ""} aria-pressed={theme === "dark"} onClick={() => writeLocal(THEME, "dark")}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" /></svg>
+              <span className="gl">어둡게</span>
+            </button>
+          </div>
         </div>
       </header>
       <div className="shell">
         <main>
-          <div className="ptitle">
-            <div className="pt-l">
-              <h1>회장님 지시 이행 관리</h1>
-              <span className="muted">회장님 지시와 개별 업무를 부서·담당자별로 배정하고, 기한·지연·완료를 자동으로 셉니다. 늦어지는 일은 독려판에 단계별로 올라옵니다.</span>
+          <section className="hero">
+            <div className="hero-l">
+              <span className="hero-date">{longDate(today)}</span>
+              <h1>{greeting}{me ? `, ${me.name} 님` : ""}</h1>
+              <p className="hero-line">“{lineOf(today)}”</p>
+              <div className="hero-act">
+                <button className="btn" onClick={() => setForm({})}>+ 지시 등록</button>
+                {me ? (
+                  <button className="btn ghost" onClick={() => go("my")}>내 할 일 {mine.length}건{myLate ? ` · 지연 ${myLate}` : ""}</button>
+                ) : (
+                  <button className="btn ghost" onClick={() => setNaming(true)}>내 이름 정하기</button>
+                )}
+              </div>
             </div>
-            <button className="btn" onClick={() => setForm({})}>+ 지시 등록</button>
-          </div>
+            <div className="hero-card sky">
+              <Weather sky={sky} size={84} />
+              <div><b>오늘의 이행 날씨 · {SKY_LABEL[sky]}</b><span>{SKY_LINE[sky]}</span></div>
+            </div>
+            <div className="hero-card grow">
+              <Tree pct={donePct} done={doneMonth} />
+              <div><b>이번 달 완료 {doneMonth}건</b><span>완료가 쌓일수록 나무가 자라요 · 전체 {Math.round(donePct * 100)}%</span></div>
+            </div>
+          </section>
           {loadError && <div className="wnote warn">{loadError}</div>}
           {!me && (
             <div className="dalert">
               <button className="dalert-b" onClick={() => setNaming(true)}>
-                로그인은 필요 없습니다. <b>내 이름</b>만 정하면 「내 할 일」이 모이고, 보고·독려에 이름이 남습니다. <u>내 이름 정하기</u>
+                로그인은 필요 없어요. <b>내 이름</b>만 정하면 「내 할 일」이 모이고, 보고·독려에 이름이 남아요. <u>내 이름 정하기</u>
               </button>
             </div>
           )}
@@ -262,7 +308,9 @@ export default function Directives({ directives, assignments, intake, leads, rul
         <NameModal me={me} teamList={teamList} rows={rows} onClose={() => setNaming(false)}
           onSave={(w) => { writeLocal(ME, w ? JSON.stringify(w) : ""); setNaming(false); setToast(w ? `${w.name} 님으로 기록합니다.` : "이름을 지웠습니다."); }} />
       )}
+      <Celebrate k={party} />
       {toast && <div className="toast" role="status">{toast}</div>}
+     </div>
     </DirCtx.Provider>
   );
 }

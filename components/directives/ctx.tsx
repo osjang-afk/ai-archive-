@@ -106,5 +106,10 @@ export function RowLine({ r, showTeam = true, extra }: { r: Row; showTeam?: bool
 }
 
 export function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="dempty">{children}</p>;
+  return (
+    <p className="dempty">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20v-8" /><path d="M12 14c-1-4-4-6-7-5 1 4 4 6 7 5Z" /><path d="M12 12c1-5 5-7 8-6-1 4-4 7-8 6Z" /></svg>
+      <span>{children}</span>
+    </p>
+  );
 }
