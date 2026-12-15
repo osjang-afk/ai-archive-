@@ -2,10 +2,10 @@
 // 현황 · 내 할 일 · 지시 대장 · 독려판
 import { useMemo, useState } from "react";
 import {
-  KIND_LABEL, SOURCE_LABEL, STAGE_LABEL, addDays, kstDate, mdLabel, monday, pct, personKey, personName, scoreOf,
+  KIND_LABEL, SOURCE_LABEL, STAGE_LABEL, addDays, hasOwner, kstDate, mdLabel, monday, pct, personKey, personName, scoreOf,
   type Assignment, type Directive, type Kind, type Stage,
 } from "@/lib/dir";
-import { Empty, KindChip, RowLine, bySignal, nudgedToday, useDir, type Row } from "./ctx";
+import { Empty, KindChip, RowLine, Sig, bySignal, nudgedToday, useDir, type Row } from "./ctx";
 import { Sprout, Weather, skyOf, SKY_LABEL } from "./deco";
 import { Journey } from "./admin";
 
@@ -220,51 +220,146 @@ export function Overview({ rows, team }: { rows: Row[]; team: string }) {
       <section className="panel">
         <div className="ph"><h2>최근 회장님 지시</h2><button className="lnk" onClick={() => go("list")}>지시 대장 전체</button></div>
         {recent.length === 0 ? <Empty>아직 회장님 지시가 없습니다.</Empty> : (
-          <ul className="dlist">{recent.map((d) => <DirLine key={d.id} d={d} team={team} />)}</ul>
+          <DirCards list={recent} team={team} />
         )}
       </section>
     </>
   );
 }
 
-// 지시 한 줄: 진행 막대 + 펼치면 담당 목록
-function DirLine({ d, team, open: open0 = false }: { d: Directive; team?: string; open?: boolean }) {
-  const { byDir, canEdit, openForm } = useDir();
-  const [open, setOpen] = useState(open0);
-  const all = byDir.get(d.id) ?? [];
-  const list = [...all].sort(bySignal);
-  const done = all.filter((r) => r.status === "done").length;
-  const late = all.filter((r) => r.sig.s === "late").length;
+// ── 지시 카드: 한 장에 한 지시. 누르면 지시 → 부서 → 담당 트리로 펼칩니다 ─────
+const SIG_WORD: Record<Row["sig"]["s"], string> = {
+  late: "지연", soon: "임박", unassigned: "배정 필요", reported: "확인 대기", ok: "진행 중", done: "완료",
+};
+const NONE: Row[] = [];
+const worstOf = (rs: Row[]) => (rs.length ? [...rs].sort(bySignal)[0].sig.s : "unassigned");
+
+export function DirCards({ list, team }: { list: Directive[]; team?: string }) {
+  const [openId, setOpenId] = useState<string | null>(null);
   return (
-    <li className={"dl" + (open ? " open" : "")}>
-      <button className="dl-hit" onClick={() => setOpen(!open)} aria-expanded={open}>
-        <span className="dl-t">
-          <span className="dl-title"><KindChip d={d} />{d.title}</span>
-          <span className="dl-sub">
-            <span>{mdLabel(d.issued_on)}</span>
-            {d.issued_by && <span>{d.issued_by}</span>}
-            <span>{SOURCE_LABEL[d.source]}</span>
-            <span>담당 {all.length}곳{team && all.some((r) => r.team === team) ? ` (${team} 포함)` : ""}</span>
-          </span>
+    <ul className="dcards">
+      {list.map((d) => (
+        <DirCard key={d.id} d={d} team={team} open={openId === d.id} onToggle={() => setOpenId(openId === d.id ? null : d.id)} />
+      ))}
+    </ul>
+  );
+}
+
+function DirCard({ d, team, open, onToggle }: { d: Directive; team?: string; open: boolean; onToggle: () => void }) {
+  const { byDir, canEdit, openForm, teamList } = useDir();
+  const all = byDir.get(d.id) ?? NONE;
+  const done = all.filter((r) => r.status === "done").length;
+  const cnt = (s: string) => all.filter((r) => r.sig.s === s).length;
+  const late = cnt("late"), wait = cnt("reported"), soon = cnt("soon");
+  const need = all.filter((r) => r.sig.s === "unassigned" && !hasOwner(r)).length;
+  const noDue = all.filter((r) => r.sig.s === "unassigned" && hasOwner(r)).length;
+  // 부서별로 묶기 (지연이 있는 부서부터, 같으면 부서 순서대로)
+  const groups = useMemo(() => {
+    const m = new Map<string, Row[]>();
+    for (const r of all) (m.get(r.team) ?? m.set(r.team, []).get(r.team)!).push(r);
+    const order = (t: string) => { const i = teamList.indexOf(t); return i < 0 ? 99 : i; };
+    return [...m.entries()]
+      .map(([t, rs]) => ({ team: t, rows: [...rs].sort(bySignal), worst: worstOf(rs), done: rs.filter((r) => r.status === "done").length }))
+      .sort((a, b) => (team ? Number(b.team === team) - Number(a.team === team) : 0) || bySignal(a.rows[0], b.rows[0]) || order(a.team) - order(b.team));
+  }, [all, teamList, team]);
+  const whole = teamList.length > 0 && teamList.every((t) => groups.some((g) => g.team === t));
+  const names = groups.map((g) => g.team);
+  const reach = whole ? `전사 · ${names.length}개 부서` : names.length <= 3 ? names.join(" · ") : `${names.slice(0, 3).join(" · ")} 외 ${names.length - 3}곳`;
+  const tone = all.length === 0 ? "unassigned" : done === all.length ? "done" : worstOf(all);
+
+  return (
+    <li className={`dcard t-${tone}` + (open ? " open" : "")} id={`dc-${d.id}`}>
+      <button
+        className="dcard-hit" aria-expanded={open}
+        onClick={() => {
+          onToggle();
+          if (!open) setTimeout(() => document.getElementById(`dc-${d.id}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 30);
+        }}
+      >
+        <span className="dcard-top">
+          <KindChip d={d} />
+          <span className="dcard-date">{mdLabel(d.issued_on)}</span>
+          <span className="dcard-tog" aria-hidden="true">{open ? "접기" : "트리 보기"}</span>
         </span>
-        <span className="dl-p">
-          {late > 0 && <span className="sig late"><i aria-hidden="true" />지연 {late}</span>}
+        <span className="dcard-title">{d.title}</span>
+        <span className="dcard-reach">
+          <span className="dcard-dots" aria-hidden="true">
+            {groups.map((g) => <i key={g.team} className={"s-" + (g.done === g.rows.length ? "done" : g.worst)} title={`${g.team} · ${SIG_WORD[g.done === g.rows.length ? "done" : g.worst]}`} />)}
+          </span>
+          <span>{all.length ? reach : "담당 부서 없음"}</span>
+        </span>
+        <span className="dcard-prog">
           <span className="dl-bar" aria-label={`완료 ${done}/${all.length}`}><i style={{ width: all.length ? `${(done / all.length) * 100}%` : 0 }} /></span>
-          <span className="mono sm">{done}/{all.length}</span>
+          <span className="mono sm">완료 {done}/{all.length}</span>
+        </span>
+        <span className="dcard-tags">
+          {late > 0 && <span className="sig late"><i aria-hidden="true" />지연 {late}</span>}
+          {soon > 0 && <span className="sig soon"><i aria-hidden="true" />임박 {soon}</span>}
+          {wait > 0 && <span className="sig reported"><i aria-hidden="true" />확인 대기 {wait}</span>}
+          {need > 0 && <span className="sig unassigned"><i aria-hidden="true" />배정 필요 {need}</span>}
+          {noDue > 0 && <span className="sig unassigned"><i aria-hidden="true" />기한 미정 {noDue}</span>}
+          {all.length > 0 && done === all.length && <span className="sig done"><i aria-hidden="true" />모두 완료</span>}
         </span>
       </button>
+
       {open && (
-        <div className="dl-b">
-          {d.body && <p className="desc">{d.body}</p>}
-          <div className="frow sm">
-            {d.source_url && <a className="lnk" href={d.source_url} target="_blank" rel="noreferrer">원문 열기 ↗</a>}
-            {canEdit(d) && <button className="lnk" onClick={() => openForm({ directive: d })}>지시 수정·담당 배정</button>}
+        <div className="dtree">
+          <div className="dt-root">
+            <span className="dt-ic" aria-hidden="true">📜</span>
+            <div className="dt-rb">
+              <b>지시 원문</b>
+              <small>{[mdLabel(d.issued_on), d.issued_by, SOURCE_LABEL[d.source]].filter(Boolean).join(" · ")}</small>
+              {d.body && <p className="desc">{d.body}</p>}
+              <div className="frow sm">
+                {d.source_url && <a className="lnk" href={d.source_url} target="_blank" rel="noreferrer">원문 열기 ↗</a>}
+                {canEdit(d) && <button className="lnk" onClick={() => openForm({ directive: d })}>지시 수정·담당 배정</button>}
+              </div>
+            </div>
           </div>
-          {list.length === 0 ? <Empty>아직 담당이 없습니다. 「지시 수정·담당 배정」에서 부서·담당자·기한을 넣어 주세요.</Empty> : (
-            <ul className="rls">{list.map((r) => <RowLine key={r.id} r={r} />)}</ul>
+          {groups.length === 0 ? <Empty>아직 담당이 없습니다. 「지시 수정·담당 배정」에서 부서·담당자·기한을 넣어 주세요.</Empty> : (
+            <ul className="dt-teams">
+              {groups.map((g) => {
+                const s = g.done === g.rows.length ? "done" : g.worst;
+                return (
+                  <li key={g.team} className={"dt-team" + (team && g.team === team ? " mine" : "")}>
+                    <div className={"dt-tn s-" + s}>
+                      <i aria-hidden="true" />
+                      <span><b>{g.team}</b><small>{SIG_WORD[s]} · 완료 {g.done}/{g.rows.length}</small></span>
+                    </div>
+                    <ul className="dt-leaves">
+                      {g.rows.map((r) => <TreeLeaf key={r.id} r={r} />)}
+                    </ul>
+                  </li>
+                );
+              })}
+            </ul>
           )}
+          <div className="dt-foot">
+            <span className="muted sm">담당을 누르면 자세히 보고 보고·연장·독려를 할 수 있어요.</span>
+            <button className="btn ghost sm" onClick={onToggle}>접기</button>
+          </div>
         </div>
       )}
+    </li>
+  );
+}
+
+function TreeLeaf({ r }: { r: Row }) {
+  const { openRow } = useDir();
+  const has = Boolean(r.assignee_name || r.assignee_email);
+  return (
+    <li className="dt-leaf">
+      <button className={"dt-ln s-" + r.sig.s} onClick={() => openRow(r.id)} title={r.criteria ?? undefined}>
+        <span className={"dt-who" + (has ? "" : " none")}>{personName(r)}</span>
+        <span className="dt-cr">{r.criteria ?? ""}</span>
+        <span className="dt-meta">
+          {r.due_on && <span>기한 {mdLabel(r.due_on)}{r.ext_count > 0 && ` (연장 ${r.ext_count}회)`}</span>}
+          {r.reported_at && <span>보고 {mdLabel(kstDate(r.reported_at))}</span>}
+          {r.nudge_count > 0 && r.status !== "done" && <span className="rl-nudge">독려 {r.nudge_count}회</span>}
+          {r.blocked && <span className="rl-block">막힘</span>}
+        </span>
+        {r.sig.s === "unassigned" && has ? <span className="sig unassigned"><i aria-hidden="true" />기한 미정</span> : <Sig r={r} />}
+      </button>
     </li>
   );
 }
@@ -389,7 +484,7 @@ export function Ledger({ team }: { team: string }) {
         </div>
       </div>
       {list.length === 0 ? <p className="bempty">조건에 맞는 지시가 없습니다.</p> : (
-        <ul className="dlist">{list.slice(0, limit).map((d) => <DirLine key={d.id} d={d} team={team} />)}</ul>
+        <DirCards list={list.slice(0, limit)} team={team} />
       )}
       {list.length > limit && <div className="foot"><button className="btn ghost sm" onClick={() => setLimit(limit + 60)}>더 보기 ({list.length - limit}건 남음)</button></div>}
     </section>

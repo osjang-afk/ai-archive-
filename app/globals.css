@@ -767,3 +767,90 @@ input:disabled{opacity:.6}
 @media (max-width:1100px){.jr{grid-template-columns:repeat(3,minmax(0,1fr))}.jr li+li::before{display:none}}
 @media (max-width:600px){.jr{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .dirx .dstart ol{text-align:left;justify-self:center;max-width:640px}
+
+/* ── 지시 카드 + 트리 (지시 → 부서 → 담당) ── */
+.dcards{list-style:none;margin:0;padding:0;display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));align-items:start}
+.dcard{--tc:var(--line2);position:relative;border-radius:18px;background:var(--surface);box-shadow:var(--shadow,0 1px 3px rgba(0,0,0,.08)),inset 0 0 0 1px var(--line);
+  overflow:hidden;transition:transform .2s,box-shadow .2s}
+.dcard::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--tc)}
+.dcard.t-late{--tc:var(--bad)}.dcard.t-soon{--tc:var(--warn)}.dcard.t-reported{--tc:var(--accent)}
+.dcard.t-ok{--tc:var(--good)}.dcard.t-done{--tc:var(--good)}.dcard.t-unassigned{--tc:var(--muted2,var(--line2))}
+.dcard:not(.open):hover{transform:translateY(-3px)}
+.dcard.open{grid-column:1/-1;box-shadow:0 0 0 2px var(--accent),var(--shadow,none)}
+.dcard-hit{width:100%;display:flex;flex-direction:column;gap:9px;align-items:stretch;text-align:left;font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:15px 16px 14px 20px}
+.dcard-top{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);white-space:nowrap}
+.dcard-top .kchip{margin-right:2px}
+.dcard-tog{margin-left:auto;font-weight:700;color:var(--accent2,var(--accent));padding:2px 9px;border-radius:999px;background:var(--accent-soft)}
+.dcard-title{font-size:15.5px;font-weight:700;line-height:1.45;color:var(--ink);word-break:keep-all;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.dcard.open .dcard-title{-webkit-line-clamp:unset;font-size:17px}
+.dcard-reach{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);min-width:0}
+.dcard-reach>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dcard-dots{flex:none;display:inline-flex;gap:3px}
+.dcard-dots i,.dt-tn i{display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--surface3)}
+.s-late i,i.s-late{background:var(--bad)}.s-soon i,i.s-soon{background:var(--warn)}.s-reported i,i.s-reported{background:var(--accent)}
+.s-ok i,i.s-ok{background:color-mix(in oklab,var(--good) 55%,var(--surface3))}.s-done i,i.s-done{background:var(--good)}
+i.s-unassigned,.s-unassigned i{background:transparent;box-shadow:inset 0 0 0 1.5px var(--muted2,var(--line2))}
+.dcard-prog{display:flex;align-items:center;gap:10px}
+.dcard-prog .dl-bar{flex:1;width:auto}
+.dcard-tags{display:flex;flex-wrap:wrap;gap:5px;min-height:20px}
+
+/* 트리 */
+.dtree{padding:4px 18px 16px 20px;border-top:1px dashed var(--line2);animation:dtIn .25s ease-out}
+@keyframes dtIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.dt-root{display:flex;gap:12px;align-items:flex-start;margin:14px 0 0;padding:14px 16px;border-radius:16px;background:var(--accent-soft);position:relative}
+.dt-ic{flex:none;width:36px;height:36px;border-radius:12px;display:grid;place-items:center;font-size:19px;background:var(--surface)}
+.dt-rb{display:flex;flex-direction:column;gap:4px;min-width:0}
+.dt-rb>b{font-size:13px;color:var(--accent2,var(--accent));letter-spacing:.02em}
+.dt-rb>small{font-size:12px;color:var(--muted)}
+.dt-rb .desc{margin:4px 0 0;white-space:pre-wrap;font-size:13px;line-height:1.6}
+.dt-teams,.dt-leaves{list-style:none;margin:0;padding:0}
+.dt-teams{margin-left:28px;padding-top:6px}
+.dt-team{position:relative;padding:6px 0 0 26px;display:grid;grid-template-columns:minmax(150px,190px) 1fr;gap:0 26px;align-items:start}
+/* 줄기: 위에서 내려오는 세로선 + 노드로 가는 가로선 */
+.dt-team::before{content:"";position:absolute;left:0;top:0;bottom:0;border-left:2px solid var(--accent-line,var(--line2))}
+.dt-team:last-child::before{bottom:auto;height:28px}
+.dt-team::after{content:"";position:absolute;left:0;top:28px;width:24px;border-top:2px solid var(--accent-line,var(--line2))}
+.dt-tn{position:relative;display:flex;align-items:center;gap:9px;min-height:44px;padding:5px 12px;border-radius:14px;background:var(--surface2);box-shadow:inset 0 0 0 1px var(--line)}
+.dt-tn i{flex:none;width:12px;height:12px;border-radius:50%}
+.dt-tn span{display:flex;flex-direction:column;min-width:0}
+.dt-tn b{font-size:14px;color:var(--ink)}
+.dt-tn small{font-size:11.5px;color:var(--muted)}
+.dt-tn.s-late{background:var(--bad-soft)}.dt-tn.s-soon{background:var(--warn-soft)}.dt-tn.s-done{background:var(--good-soft)}
+.dt-team.mine .dt-tn{box-shadow:0 0 0 2px var(--accent)}
+/* 부서 → 담당 가지 */
+.dt-leaves{position:relative}
+.dt-leaf{position:relative;padding:0 0 6px 22px}
+.dt-leaf::before{content:"";position:absolute;left:0;top:0;bottom:0;border-left:2px solid var(--line2)}
+.dt-leaf:first-child::before{top:23px}
+.dt-leaf:last-child::before{bottom:auto;height:23px}
+.dt-leaf:only-child::before{display:none}
+.dt-leaf::after{content:"";position:absolute;left:0;top:22px;width:20px;border-top:2px solid var(--line2)}
+.dt-leaves::before{content:"";position:absolute;left:-26px;top:22px;width:26px;border-top:2px solid var(--line2)}
+.dt-ln{width:100%;display:grid;grid-template-columns:minmax(70px,auto) 1fr auto auto;align-items:center;gap:12px;text-align:left;font:inherit;color:inherit;cursor:pointer;border:0;border-radius:12px;
+  min-height:44px;padding:6px 12px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);transition:background .15s,transform .15s}
+.dt-ln:hover{background:var(--surface2);transform:translateX(2px)}
+.dt-ln.s-late{box-shadow:inset 3px 0 0 var(--bad),inset 0 0 0 1px var(--line)}
+.dt-ln.s-soon{box-shadow:inset 3px 0 0 var(--warn),inset 0 0 0 1px var(--line)}
+.dt-ln.s-reported{box-shadow:inset 3px 0 0 var(--accent),inset 0 0 0 1px var(--line)}
+.dt-ln.s-done{opacity:.75}
+.dt-ln>.sig{justify-self:end}
+.dt-who{font-size:13.5px;font-weight:700;color:var(--ink);white-space:nowrap}
+.dt-who.none{color:var(--muted);font-weight:600}
+.dt-cr{font-size:12.5px;color:var(--fg);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dt-meta{display:flex;font-size:11.5px;color:var(--muted);white-space:nowrap}
+.dt-meta>*+*::before{content:"·";margin:0 6px;opacity:.6}
+.dt-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;flex-wrap:wrap}
+@media (max-width:700px){
+  .dt-teams{margin-left:14px}
+  .dt-team{grid-template-columns:1fr;padding-left:20px}
+  .dt-team::after{width:18px;top:28px}
+  .dt-ln{grid-template-columns:1fr auto;grid-template-areas:"who sig" "cr cr" "meta meta";gap:3px 10px;padding:8px 12px}
+  .dt-who{grid-area:who}.dt-ln>.sig{grid-area:sig}
+  .dt-cr{grid-area:cr;white-space:normal}
+  .dt-meta{grid-area:meta}
+  .dt-meta:empty{display:none}
+  .dt-leaves{margin:8px 0 0 14px}
+  .dt-leaves::before{display:none}
+  .dt-leaf:first-child::before{top:-8px}
+  .dt-leaf:only-child::before{display:block;height:30px;top:-8px}
+}
