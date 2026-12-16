@@ -873,34 +873,43 @@ i.s-unassigned,.s-unassigned i{background:transparent;box-shadow:inset 0 0 0 1.5
 .dg-empty{margin:2px 6px 4px;font-size:13px;color:var(--muted)}
 @media (max-width:600px){.dg-h small{display:none}}
 
-/* ── 지시 카드 요약 그림 ── */
+/* ── 지시 카드 요약 그림 (크고 선명하게) ── */
 .dcard-hit{padding-top:0}
-.dthumb{display:block;width:calc(100% + 36px);height:auto;margin:0 -16px 2px -20px;aspect-ratio:320/120}
+.dthumb{display:block;width:calc(100% + 36px);height:auto;margin:0 -16px 4px -20px;aspect-ratio:320/180}
 .dcard.open .dthumb{display:none}
 .dcard.open .dcard-hit{padding-top:15px}
-.dthumb .th-b1{stop-color:hsl(var(--h) 75% 94%)}
-.dthumb .th-b2{stop-color:hsl(calc(var(--h) + 30) 70% 88%)}
-.dthumb .th-deco{fill:hsl(var(--h) 80% 99% / .5)}
-.dthumb .th-badge{fill:#fff;filter:drop-shadow(0 4px 8px hsl(var(--h) 50% 40% / .18))}
-.dthumb .th-ic{fill:none;stroke:hsl(var(--h) 55% 38%);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.dthumb .th-lbl{font-size:11px;font-weight:700;fill:hsl(var(--h) 45% 30%)}
-.dthumb .th-line{fill:none;stroke:hsl(var(--h) 35% 45% / .45);stroke-width:1.6}
-.dthumb .th-chip{fill:#fff;fill-opacity:.88;stroke:hsl(var(--h) 30% 50% / .25);stroke-width:1}
-.dthumb .th-chip.st-late{stroke:var(--bad);stroke-width:1.5}
-.dthumb .th-chip.none{stroke-dasharray:3 3}
-.dthumb .th-t{font-size:11px;font-weight:600;fill:#2a2a30}
+.dthumb .th-b1{stop-color:hsl(var(--h) 78% 66%)}
+.dthumb .th-b2{stop-color:hsl(calc(var(--h) + 35) 72% 52%)}
+.dthumb .th-deco{fill:#fff;fill-opacity:.16}
+.dthumb .th-deco.sm{fill-opacity:.3}
+.dthumb .th-ring{fill:#fff;fill-opacity:.25}
+.dthumb .th-badge{fill:#fff;filter:drop-shadow(0 6px 12px hsl(var(--h) 60% 25% / .35))}
+.dthumb .th-badge-g{transform-box:fill-box;transform-origin:center;transition:transform .35s cubic-bezier(.3,1.5,.5,1)}
+.dcard:hover .dthumb .th-badge-g{transform:scale(1.07) rotate(-4deg)}
+.dthumb .th-ic{fill:none;stroke:hsl(var(--h) 70% 38%);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.dthumb .th-pill{fill:#fff;fill-opacity:.95}
+.dthumb .th-lbl{font-size:14px;font-weight:800;fill:hsl(var(--h) 65% 30%);letter-spacing:-.01em}
+.dthumb .th-line{fill:none;stroke:#fff;stroke-opacity:.85;stroke-width:2.4;stroke-linecap:round}
+.dthumb .th-chip{fill:#fff;fill-opacity:.96;stroke:none;filter:drop-shadow(0 2px 4px hsl(var(--h) 60% 25% / .2))}
+.dthumb .th-chip.st-late{stroke:var(--bad);stroke-width:2.5}
+.dthumb .th-chip.none{fill-opacity:.85;stroke:#fff;stroke-width:1.5;stroke-dasharray:4 4}
+.dthumb .th-t{font-weight:700;fill:#24242a}
 .dthumb .th-dot{fill:#c9c6bd}
 .dthumb .th-dot.st-late{fill:var(--bad)}.dthumb .th-dot.st-soon{fill:var(--warn)}
 .dthumb .th-dot.st-reported{fill:var(--accent)}.dthumb .th-dot.st-ok,.dthumb .th-dot.st-done{fill:var(--good)}
-.dthumb .th-dot.st-unassigned{fill:none;stroke:#9a978e;stroke-width:1.4}
-.dirx.dark .dthumb .th-b1{stop-color:hsl(var(--h) 30% 18%)}
-.dirx.dark .dthumb .th-b2{stop-color:hsl(calc(var(--h) + 30) 28% 13%)}
-.dirx.dark .dthumb .th-deco{fill:hsl(var(--h) 40% 40% / .15)}
-.dirx.dark .dthumb .th-badge{fill:#1f2026}
-.dirx.dark .dthumb .th-ic{stroke:hsl(var(--h) 65% 72%)}
-.dirx.dark .dthumb .th-lbl{fill:hsl(var(--h) 55% 78%)}
-.dirx.dark .dthumb .th-chip{fill:#1c1d22;stroke:hsl(var(--h) 30% 60% / .3)}
-.dirx.dark .dthumb .th-t{fill:#e8e8ec}
-.dirx.dark .dthumb .th-line{stroke:hsl(var(--h) 40% 65% / .45)}
+.dthumb .th-dot.st-unassigned{fill:none;stroke:#9a978e;stroke-width:1.8}
+.dirx.dark .dthumb .th-b1{stop-color:hsl(var(--h) 55% 34%)}
+.dirx.dark .dthumb .th-b2{stop-color:hsl(calc(var(--h) + 35) 50% 22%)}
+.dirx.dark .dthumb .th-deco{fill-opacity:.07}
+.dirx.dark .dthumb .th-ring{fill-opacity:.12}
+.dirx.dark .dthumb .th-badge{fill:hsl(var(--h) 25% 14%)}
+.dirx.dark .dthumb .th-ic{stroke:hsl(var(--h) 85% 74%)}
+.dirx.dark .dthumb .th-pill{fill:hsl(var(--h) 25% 14%);fill-opacity:.9}
+.dirx.dark .dthumb .th-lbl{fill:hsl(var(--h) 80% 80%)}
+.dirx.dark .dthumb .th-chip{fill:#1c1d22;fill-opacity:.92}
+.dirx.dark .dthumb .th-chip.none{fill:#1c1d22}
+.dirx.dark .dthumb .th-t{fill:#eeeef2}
+.dirx.dark .dthumb .th-line{stroke-opacity:.55}
+@media (prefers-reduced-motion:reduce){.dcard:hover .dthumb .th-badge-g{transform:none}}
 .tile .n .t-of{font-size:15px;font-weight:600;color:var(--muted);margin-left:2px}
 .dg-n em{font-style:normal;font-weight:600;opacity:.65}

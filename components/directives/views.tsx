@@ -95,6 +95,7 @@ export function Overview({ rows, team }: { rows: Row[]; team: string }) {
         <Tile icon="late" n={late} l="지연" s={bossLate + longLate.length ? `본부장 보고 ${bossLate} · 장기 ${longLate.length}` : "기한을 넘긴 일"} tone={late ? "bad" : undefined} />
         <Tile icon="wait" n={n("reported")} l="확인 대기" s="완료 보고 후 확인 전" />
         <Tile icon="need" n={n("unassigned")} l="배정 필요" s="담당자·기한 없음" tone={n("unassigned") ? "warn" : undefined} />
+        <Tile icon="done" n={<>{rows.length - live.length}<small className="t-of"> / {rows.length}</small></>} l="완료" s="확인까지 끝난 일" tone={rows.length - live.length ? "good" : undefined} />
       </div>
 
       {!team && <Journey />}
