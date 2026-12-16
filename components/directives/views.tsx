@@ -1,6 +1,6 @@
 "use client";
 // 현황 · 내 할 일 · 지시 대장 · 독려판
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import {
   KIND_LABEL, SOURCE_LABEL, STAGE_LABEL, addDays, hasOwner, kstDate, mdLabel, pct, personName, scoreOf,
   type Assignment, type Directive, type Kind, type Stage,
@@ -68,8 +68,7 @@ export function Overview({ rows, team }: { rows: Row[]; team: string }) {
   const bossLate = live.filter((r) => r.sig.stage === 3).length;
   const total = rows.filter((r) => r.due_on && r.due_on < today).length;
   const recent = directives
-    .filter((d) => d.kind === "chairman" && (!team || (byDir.get(d.id) ?? []).some((r) => r.team === team)))
-    .slice(0, 6);
+    .filter((d) => d.kind === "chairman" && (!team || (byDir.get(d.id) ?? []).some((r) => r.team === team)));
 
   if (!rows.length) {
     return (
@@ -135,9 +134,9 @@ export function Overview({ rows, team }: { rows: Row[]; team: string }) {
       )}
 
       <section className="panel">
-        <div className="ph"><h2>최근 회장님 지시</h2><button className="lnk" onClick={() => go("list")}>지시 대장 전체</button></div>
+        <div className="ph"><h2>회장님 지시 <small className="cnt">{recent.length}</small></h2><button className="lnk" onClick={() => go("list")}>지시 대장 전체</button></div>
         {recent.length === 0 ? <Empty>아직 회장님 지시가 없습니다.</Empty> : (
-          <DirCards list={recent} team={team} />
+          <DirGroups list={recent} team={team} />
         )}
       </section>
     </>
@@ -150,6 +149,67 @@ const SIG_WORD: Record<Row["sig"]["s"], string> = {
 };
 const NONE: Row[] = [];
 const worstOf = (rs: Row[]) => (rs.length ? [...rs].sort(bySignal)[0].sig.s : "unassigned");
+
+// ── 카드 묶음: 지연 · 진행 중 · 배정 필요 (모두 끝난 지시가 있으면 완료). 제목을 누르면 접고 펼칩니다 ──
+type GroupKey = "late" | "run" | "need" | "done";
+const GROUPS: { k: GroupKey; label: string; hint: string }[] = [
+  { k: "late", label: "지연", hint: "기한을 넘긴 담당이 있는 지시" },
+  { k: "run", label: "진행 중", hint: "담당·기한이 정해져 진행 중인 지시" },
+  { k: "need", label: "배정 필요", hint: "담당자나 기한을 아직 정하지 않은 지시" },
+  { k: "done", label: "완료", hint: "모든 담당이 끝난 지시" },
+];
+const FOLD_KEY = "dir.fold";
+const readFold = () => { try { return localStorage.getItem(FOLD_KEY) ?? "[]"; } catch { return "[]"; } };
+const subFold = (cb: () => void) => {
+  window.addEventListener(FOLD_KEY, cb);
+  window.addEventListener("storage", cb);
+  return () => { window.removeEventListener(FOLD_KEY, cb); window.removeEventListener("storage", cb); };
+};
+function groupOf(rs: Row[]): GroupKey {
+  if (!rs.length) return "need";
+  if (rs.some((r) => r.sig.s === "late")) return "late";
+  if (rs.some((r) => r.sig.s === "unassigned")) return "need";
+  if (rs.every((r) => r.status === "done")) return "done";
+  return "run";
+}
+
+export function DirGroups({ list, team }: { list: Directive[]; team?: string }) {
+  const { byDir } = useDir();
+  // 접힘 상태는 이 브라우저에 저장합니다 (서버 화면은 모두 펼친 채로 그림)
+  const raw = useSyncExternalStore(subFold, readFold, () => "[]");
+  const fold = useMemo(() => { try { return JSON.parse(raw) as GroupKey[]; } catch { return []; } }, [raw]);
+  const toggle = (k: GroupKey) => {
+    const next = fold.includes(k) ? fold.filter((x) => x !== k) : [...fold, k];
+    try { localStorage.setItem(FOLD_KEY, JSON.stringify(next)); } catch {}
+    window.dispatchEvent(new Event(FOLD_KEY));
+  };
+  const by = new Map<GroupKey, Directive[]>();
+  for (const d of list) {
+    const rs = (byDir.get(d.id) ?? NONE).filter((r) => !team || r.team === team);
+    const g = groupOf(rs);
+    (by.get(g) ?? by.set(g, []).get(g)!).push(d);
+  }
+  return (
+    <div className="dgroups">
+      {GROUPS.filter((g) => g.k !== "done" || by.get("done")?.length).map((g) => {
+        const ds = by.get(g.k) ?? [];
+        const closed = fold.includes(g.k);
+        return (
+          <section key={g.k} className={`dgroup g-${g.k}` + (closed ? " closed" : "")}>
+            <button className="dg-h" onClick={() => toggle(g.k)} aria-expanded={!closed}>
+              <i className="dg-dot" aria-hidden="true" />
+              <b>{g.label}</b>
+              <span className="dg-n">{ds.length}</span>
+              <small>{g.hint}</small>
+              <span className="dg-tog">{closed ? "펼치기" : "숨기기"}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></span>
+            </button>
+            {!closed && (ds.length ? <DirCards list={ds} team={team} /> : <p className="dg-empty">해당하는 지시가 없어요.</p>)}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
 
 export function DirCards({ list, team }: { list: Directive[]; team?: string }) {
   const [openId, setOpenId] = useState<string | null>(null);
@@ -401,7 +461,7 @@ export function Ledger({ team }: { team: string }) {
         </div>
       </div>
       {list.length === 0 ? <p className="bempty">조건에 맞는 지시가 없습니다.</p> : (
-        <DirCards list={list.slice(0, limit)} team={team} />
+        <DirGroups list={list.slice(0, limit)} team={team} />
       )}
       {list.length > limit && <div className="foot"><button className="btn ghost sm" onClick={() => setLimit(limit + 60)}>더 보기 ({list.length - limit}건 남음)</button></div>}
     </section>
