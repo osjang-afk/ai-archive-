@@ -2,7 +2,7 @@
 // 현황 · 내 할 일 · 지시 대장 · 독려판
 import { useMemo, useState } from "react";
 import {
-  KIND_LABEL, SOURCE_LABEL, STAGE_LABEL, addDays, hasOwner, kstDate, mdLabel, monday, pct, personName, scoreOf,
+  KIND_LABEL, SOURCE_LABEL, STAGE_LABEL, addDays, hasOwner, kstDate, mdLabel, pct, personName, scoreOf,
   type Assignment, type Directive, type Kind, type Stage,
 } from "@/lib/dir";
 import { Empty, KindChip, RowLine, Sig, bySignal, nudgedToday, useDir, type Row } from "./ctx";
@@ -61,8 +61,6 @@ export function Overview({ rows, team }: { rows: Row[]; team: string }) {
   const { today, rules, go, byDir, directives, openForm, isAdmin } = useDir();
   const showTeam = rules.rank_scope !== "admin" || isAdmin; // 순위 공개 범위 (관리 › 시작 전에 정할 세 가지)
   const live = rows.filter((r) => r.status !== "done");
-  const wk = monday(today);
-  const doneWeek = rows.filter((r) => r.status === "done" && r.done_at && kstDate(r.done_at) >= wk).length;
   const n = (s: string) => live.filter((r) => r.sig.s === s).length;
   const late = n("late");
   const { ranked, small } = useTeamScores(rows);
@@ -95,10 +93,8 @@ export function Overview({ rows, team }: { rows: Row[]; team: string }) {
       <div className="tiles">
         <Tile icon="run" n={live.length} l="진행 중" s={`완료 제외 · ${team || "전체"}`} />
         <Tile icon="late" n={late} l="지연" s={bossLate + longLate.length ? `본부장 보고 ${bossLate} · 장기 ${longLate.length}` : "기한을 넘긴 일"} tone={late ? "bad" : undefined} />
-        <Tile icon="soon" n={n("soon")} l="임박" s={`기한 ${rules.warn_days}일 이내`} tone={n("soon") ? "warn" : undefined} />
         <Tile icon="wait" n={n("reported")} l="확인 대기" s="완료 보고 후 확인 전" />
-        <Tile icon="done" n={doneWeek} l="이번 주 완료" s={`${mdLabel(wk)}부터`} tone={doneWeek ? "good" : undefined} />
-        {n("unassigned") > 0 && <Tile icon="need" n={n("unassigned")} l="배정 필요" s="담당자·기한 없음" tone="warn" />}
+        <Tile icon="need" n={n("unassigned")} l="배정 필요" s="담당자·기한 없음" tone={n("unassigned") ? "warn" : undefined} />
       </div>
 
       {!team && <Journey />}
