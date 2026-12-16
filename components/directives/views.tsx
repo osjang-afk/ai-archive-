@@ -2,7 +2,7 @@
 // 현황 · 내 할 일 · 지시 대장 · 독려판
 import { useMemo, useState } from "react";
 import {
-  KIND_LABEL, SOURCE_LABEL, STAGE_LABEL, addDays, hasOwner, kstDate, mdLabel, monday, pct, personKey, personName, scoreOf,
+  KIND_LABEL, SOURCE_LABEL, STAGE_LABEL, addDays, hasOwner, kstDate, mdLabel, monday, pct, personName, scoreOf,
   type Assignment, type Directive, type Kind, type Stage,
 } from "@/lib/dir";
 import { Empty, KindChip, RowLine, Sig, bySignal, nudgedToday, useDir, type Row } from "./ctx";
@@ -57,66 +57,15 @@ export function useTeamScores(rows: Row[], asOf?: string) {
   }, [rows, teamList, rules, at]);
 }
 
-export function usePeopleScores(rows: Row[]) {
-  const { today, rules } = useDir();
-  return useMemo(() => {
-    const g = new Map<string, Row[]>();
-    for (const r of rows) {
-      if (!r.assignee_name && !r.assignee_email) continue;
-      const k = personKey(r);
-      (g.get(k) ?? g.set(k, []).get(k)!).push(r);
-    }
-    return [...g.entries()]
-      .map(([k, list]) => ({
-        key: k, name: personName(list[0]), sub: list[0].team, s: scoreOf(list, kindOfRow, today, rules),
-        live: list.filter((r) => r.status !== "done").length, late: list.filter((r) => r.sig.s === "late").length,
-      }))
-      .filter((x) => !x.s.small)
-      .sort((a, b) => b.s.score - a.s.score || b.s.n - a.s.n);
-  }, [rows, today, rules]);
-}
-
-// ── 이번 주 이행 우수: 이번 주에 기한 안에 끝낸 부서와 사람 (사실만 적습니다) ─────
-function WeekStars({ rows, showTeam, showPeople }: { rows: Row[]; showTeam: boolean; showPeople: boolean }) {
-  const { today } = useDir();
-  const wk = monday(today);
-  const good = rows.filter((r) => r.reported_at && r.due_on && kstDate(r.reported_at) >= wk && kstDate(r.reported_at) <= r.due_on);
-  const tally = (key: (r: Row) => string) => {
-    const m = new Map<string, number>();
-    for (const r of good) m.set(key(r), (m.get(key(r)) ?? 0) + 1);
-    return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
-  };
-  const teams = tally((r) => r.team);
-  const people = tally((r) => `${personName(r)} · ${r.team}`);
-  return (
-    <section className="panel stars">
-      <div className="ph"><h2>이번 주 이행 우수</h2><span className="muted sm">{mdLabel(wk)}부터 기한 안에 끝낸 일 · 잘한 사람은 칭찬해요</span></div>
-      {good.length === 0 ? <Empty>이번 주에 기한 안에 끝낸 일이 아직 없어요. 첫 번째 주인공이 되어 보세요.</Empty> : (
-        <div className="st-wrap">
-          {showTeam && teams.length > 0 && (
-            <div><h3>부서</h3><ul className="st-list">{teams.map(([k, n], i) => <li key={k} className={i === 0 ? "top" : ""}><span>{i === 0 ? "🏅 " : ""}{k}</span><b>{n}건</b></li>)}</ul></div>
-          )}
-          {showPeople && (
-            <div><h3>담당자</h3><ul className="st-list">{people.map(([k, n], i) => <li key={k} className={i === 0 ? "top" : ""}><span>{i === 0 ? "🌟 " : ""}{k}</span><b>{n}건</b></li>)}</ul></div>
-          )}
-        </div>
-      )}
-    </section>
-  );
-}
-
-// ── 현황 ───────────────────────────────────────────────────────────
 export function Overview({ rows, team }: { rows: Row[]; team: string }) {
   const { today, rules, go, byDir, directives, openForm, isAdmin } = useDir();
   const showTeam = rules.rank_scope !== "admin" || isAdmin; // 순위 공개 범위 (관리 › 시작 전에 정할 세 가지)
-  const showPeople = rules.rank_scope === "all" || isAdmin;
   const live = rows.filter((r) => r.status !== "done");
   const wk = monday(today);
   const doneWeek = rows.filter((r) => r.status === "done" && r.done_at && kstDate(r.done_at) >= wk).length;
   const n = (s: string) => live.filter((r) => r.sig.s === s).length;
   const late = n("late");
   const { ranked, small } = useTeamScores(rows);
-  const people = usePeopleScores(rows).slice(0, 5);
   const longLate = live.filter((r) => r.sig.stage >= 4).sort((a, b) => b.sig.late - a.sig.late);
   const bossLate = live.filter((r) => r.sig.stage === 3).length;
   const total = rows.filter((r) => r.due_on && r.due_on < today).length;
@@ -154,8 +103,6 @@ export function Overview({ rows, team }: { rows: Row[]; team: string }) {
 
       {!team && <Journey />}
 
-      {(showTeam || showPeople) && <WeekStars rows={rows} showTeam={showTeam && !team} showPeople={showPeople} />}
-
       {!team && showTeam && (
         <section className="panel">
           <div className="ph">
@@ -190,32 +137,6 @@ export function Overview({ rows, team }: { rows: Row[]; team: string }) {
           )}
         </section>
       )}
-
-      <div className="g2">
-        <section className="panel">
-          <div className="ph"><h2>담당자 이행 점수</h2><span className="muted sm">점수 상위 · {rules.min_sample}건 이상</span></div>
-          {!showPeople ? (
-            <Empty>담당자 순위는 {rules.rank_scope === "team" ? "공개하지 않기로 했어요. 부서 순위만 봅니다" : "관리자만 봅니다"}.</Empty>
-          ) : people.length === 0 ? (
-            <Empty>아직 점수를 낼 만큼 쌓인 담당자가 없습니다.</Empty>
-          ) : (
-            <ol className="prank">
-              {people.map((p, i) => (
-                <li key={p.key}>
-                  <span className={"pr-n" + (i === 0 ? " first" : "")}>{i + 1}</span>
-                  <span className="pr-name"><b>{p.name}</b><small>{p.sub}</small></span>
-                  <span className="pr-s"><span><b>{p.s.score}</b> 점</span><small>기한 내 {pct(p.s.ontime)} · {p.s.n}건</small></span>
-                </li>
-              ))}
-            </ol>
-          )}
-        </section>
-        <section className="panel">
-          <div className="ph"><h2>장기 지연</h2><span className="muted sm">{rules.company_days}일 이상 · 전사 공유 대상</span></div>
-          {longLate.length === 0 ? <Empty>장기 지연이 없습니다.</Empty> : <ul className="rls">{longLate.slice(0, 8).map((r) => <RowLine key={r.id} r={r} />)}</ul>}
-          {longLate.length > 8 && <button className="lnk" onClick={() => go("nudge")}>독려판에서 {longLate.length}건 모두 보기</button>}
-        </section>
-      </div>
 
       <section className="panel">
         <div className="ph"><h2>최근 회장님 지시</h2><button className="lnk" onClick={() => go("list")}>지시 대장 전체</button></div>
