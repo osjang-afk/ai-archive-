@@ -44,14 +44,16 @@ export function DirThumb({ d, rows, teamOrder }: { d: Directive; rows: Row[]; te
   const n = teams.length;
   const cols = n > 5 ? 2 : 1;
   const rowsN = Math.max(1, Math.ceil(n / cols));
-  const sp = Math.min(24, 92 / rowsN);
-  const y0 = 60 - ((rowsN - 1) * sp) / 2;
-  const chipH = Math.min(19, sp - 3);
-  const chipW = cols === 1 ? 150 : 82;
-  const tx = 132; // 줄기 x
+  const sp = Math.min(34, 150 / rowsN);
+  const cy = 90;
+  const y0 = cy - ((rowsN - 1) * sp) / 2;
+  const chipH = Math.min(28, sp - 4);
+  const chipW = cols === 1 ? 148 : 76;
+  const tx = 152; // 줄기 x
+  const fs = cols === 1 ? 14 : 12;
 
   return (
-    <svg className={`dthumb tp-${t.k}`} viewBox="0 0 320 120" role="img" aria-label={`${t.label} · 담당 ${n ? `${n}개 부서` : "미정"}`}
+    <svg className={`dthumb tp-${t.k}`} viewBox="0 0 320 180" role="img" aria-label={`${t.label} · 담당 ${n ? `${n}개 부서` : "미정"}`}
       style={{ "--h": t.hue } as React.CSSProperties}>
       <defs>
         <linearGradient id={`g-${d.id}`} x1="0" y1="0" x2="1" y2="1">
@@ -59,24 +61,29 @@ export function DirThumb({ d, rows, teamOrder }: { d: Directive; rows: Row[]; te
           <stop className="th-b2" offset="1" />
         </linearGradient>
       </defs>
-      <rect width="320" height="120" fill={`url(#g-${d.id})`} />
-      <circle className="th-deco" cx="292" cy="-6" r="46" />
-      <circle className="th-deco" cx="14" cy="122" r="30" />
+      <rect width="320" height="180" fill={`url(#g-${d.id})`} />
+      <circle className="th-deco" cx="300" cy="-10" r="70" />
+      <circle className="th-deco" cx="-6" cy="186" r="52" />
+      <circle className="th-deco sm" cx="138" cy="22" r="10" />
       {/* 주제 아이콘 */}
-      <circle className="th-badge" cx="58" cy="54" r="31" />
-      <g className="th-ic" transform="translate(34 30) scale(2)">{t.icon}</g>
-      <text className="th-lbl" x="58" y="106" textAnchor="middle">{t.label}</text>
+      <g className="th-badge-g">
+        <circle className="th-ring" cx="76" cy="78" r="56" />
+        <circle className="th-badge" cx="76" cy="78" r="48" />
+        <g className="th-ic" transform="translate(40 42) scale(3)">{t.icon}</g>
+      </g>
+      <rect className="th-pill" x={76 - (t.label.length * 8 + 22) / 2} y="142" width={t.label.length * 8 + 22} height="26" rx="13" />
+      <text className="th-lbl" x="76" y="160" textAnchor="middle">{t.label}</text>
       {/* 가지 */}
       {n === 0 ? (
         <>
-          <path className="th-line" d={`M90 54 H${tx + 4}`} />
-          <rect className="th-chip none" x={tx + 4} y={44} width={140} height={20} rx={10} />
-          <text className="th-t" x={tx + 74} y={58} textAnchor="middle">담당 부서 미정</text>
+          <path className="th-line" d={`M124 78 C${tx - 10} 78 ${tx - 10} ${cy} ${tx + 6} ${cy}`} />
+          <rect className="th-chip none" x={tx + 6} y={cy - 15} width={150} height={30} rx={15} />
+          <text className="th-t" x={tx + 81} y={cy + 5} textAnchor="middle" style={{ fontSize: 13 }}>담당 부서 미정</text>
         </>
       ) : (
         <>
-          <path className="th-line" d={`M90 54 C${tx - 18} 54 ${tx - 14} 60 ${tx} 60`} />
-          <path className="th-line" d={`M${tx} ${y0} V${y0 + (rowsN - 1) * sp}`} />
+          <path className="th-line" d={`M124 78 C${tx - 14} 78 ${tx - 12} ${cy} ${tx} ${cy}`} />
+          {rowsN > 1 && <path className="th-line" d={`M${tx} ${y0} V${y0 + (rowsN - 1) * sp}`} />}
           {teams.map(([name, s], i) => {
             const r = Math.floor(i / cols), c = i % cols;
             const y = y0 + r * sp;
@@ -85,8 +92,8 @@ export function DirThumb({ d, rows, teamOrder }: { d: Directive; rows: Row[]; te
               <g key={name}>
                 {c === 0 && <path className="th-line" d={`M${tx} ${y} H${x}`} />}
                 <rect className={`th-chip st-${s}`} x={x} y={y - chipH / 2} width={chipW} height={chipH} rx={chipH / 2} />
-                <circle className={`th-dot st-${s}`} cx={x + chipH / 2} cy={y} r={Math.min(4, chipH / 4)} />
-                <text className="th-t" x={x + chipH / 2 + 7} y={y + 3.8} style={{ fontSize: cols === 1 ? 11.5 : 10.5 }}>{name}</text>
+                <circle className={`th-dot st-${s}`} cx={x + chipH / 2} cy={y} r={Math.min(5.5, chipH / 4)} />
+                <text className="th-t" x={x + chipH / 2 + 8} y={y + fs * 0.36} style={{ fontSize: fs }}>{name}</text>
               </g>
             );
           })}
