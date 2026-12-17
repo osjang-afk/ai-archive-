@@ -101,7 +101,7 @@ export function Overview({ rows, team }: { rows: Row[]; team: string }) {
       {!team && <Journey />}
 
       {!team && showTeam && (
-        <section className="panel">
+        <section className="panel dscore">
           <div className="ph">
             <h2>부서별 이행 점수</h2>
             <span className="muted sm">최근 {rules.score_weeks}주 기한 도래 {total}건 기준 · 기한 내 {rules.w_ontime} + 완료 {rules.w_done} + 지연 일수 {rules.w_late} · 회장님 지시 ×{rules.chairman_weight}</span>
