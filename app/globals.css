@@ -1053,4 +1053,28 @@ i.s-unassigned,.s-unassigned i{background:transparent;box-shadow:inset 0 0 0 1.5
   .dirx .bnote{font-size:11.5px}
   .dirx .panel>.dtable{font-size:12px}
 }
+/* 휴대폰: 주간 보고 화면 줄이기 */
+@media (max-width:600px){
+  .dirx .m-off,.dirx .rb-note,.dirx .rh-chip{display:none}
+  .dirx .rbar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;margin-bottom:10px}
+  .dirx .rbar .gap{display:none}
+  .dirx .rbar .seg{display:flex;min-width:0}
+  .dirx .rbar .seg button{flex:1 1 auto;padding:6px 4px;font-size:11.5px;white-space:nowrap}
+  .dirx .rbar>.btn{padding:6px 9px;font-size:11.5px;white-space:nowrap;box-shadow:none}
+  .dirx .report{gap:8px}
+  .dirx .rh{gap:2px 8px}
+  .dirx .rh h2{font-size:16px}
+  .dirx .rh .muted{font-size:11.5px}
+  .dirx .report h3{font-size:13.5px;margin-top:2px;padding-top:8px}
+  .dirx .report h3 small{font-size:11px}
+  .dirx .report .dempty{padding:6px 10px;gap:6px;font-size:12px;margin:0;border-radius:10px}
+  .dirx .report .dempty svg{width:16px;height:16px}
+  .dirx .report>.muted.sm{font-size:11px;margin:0}
+  .dirx .report .dtable{font-size:11.5px}
+  .dirx .report .dtable th,.dirx .report .dtable td{padding:5px 5px}
+  .dirx .rnew{font-size:12.5px}
+  .dirx .rnew li{padding:3px 0}
+  .dirx .rnew.m-cut>li:nth-child(n+6){display:none}
+  .dirx .report .dg-more{margin-top:0}
+}
 @media (max-width:380px){.dirx .vtab{font-size:11.5px;padding:6px 4px}.dirx .vtab .vn{display:none}}
