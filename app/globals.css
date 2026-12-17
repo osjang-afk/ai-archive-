@@ -1042,4 +1042,15 @@ i.s-unassigned,.s-unassigned i{background:transparent;box-shadow:inset 0 0 0 1.5
   .dirx .rl-sub{font-size:11.5px}
   .dirx .rl .sig{font-size:10.5px;padding:2px 6px;gap:4px}
 }
+/* 휴대폰: 독려판 화면 줄이기 */
+@media (max-width:600px){
+  .dirx .rls.m-cut>li:nth-child(n+6){display:none}
+  .dirx .panel.ladder .ph>.muted,.dirx .panel.ladder .ld-help,.dirx .ld-s small{display:none}
+  .dirx .ld{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:0;align-items:stretch}
+  .dirx .ld-s{padding:7px 4px;border-radius:12px;text-align:center;gap:1px;align-items:center}
+  .dirx .ld-s b{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .dirx .ld-n{font-size:15px;margin-top:2px}
+  .dirx .bnote{font-size:11.5px}
+  .dirx .panel>.dtable{font-size:12px}
+}
 @media (max-width:380px){.dirx .vtab{font-size:11.5px;padding:6px 4px}.dirx .vtab .vn{display:none}}

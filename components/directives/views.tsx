@@ -484,6 +484,20 @@ export function Ledger({ team }: { team: string }) {
   );
 }
 
+// 휴대폰에서는 앞 5건만 보이고 「N건 더 보기」로 펼침 (PC는 전부 보임)
+const CUT = 5;
+function CutList({ n, children }: { n: number; children: React.ReactNode }) {
+  const [all, setAll] = useState(false);
+  return (
+    <>
+      <ul className={"rls" + (all ? "" : " m-cut")}>{children}</ul>
+      {n > CUT && (
+        <button className="dg-more" onClick={() => setAll(!all)}>{all ? "접기" : `${n - CUT}건 더 보기`}</button>
+      )}
+    </>
+  );
+}
+
 // ── 독려판 ─────────────────────────────────────────────────────────
 export function NudgeBoard({ rows }: { rows: Row[] }) {
   const { rules, isLead, run, batch, openRow, today, teamList } = useDir();
@@ -539,13 +553,13 @@ export function NudgeBoard({ rows }: { rows: Row[] }) {
             </li>
           ))}
         </ol>
-        <p className="muted sm">「독려」를 누르면 담당자의 「내 할 일」 맨 위에 독려 표시가 뜨고 횟수가 쌓입니다(하루 한 번). 담당자는 사정이 있으면 연장 요청이나 막힘 알림을 남길 수 있어요.</p>
+        <p className="muted sm ld-help">「독려」를 누르면 담당자의 「내 할 일」 맨 위에 독려 표시가 뜨고 횟수가 쌓입니다(하루 한 번). 담당자는 사정이 있으면 연장 요청이나 막힘 알림을 남길 수 있어요.</p>
       </section>
 
       {(blocked.length > 0 || ext.length > 0) && (
         <section className="panel judge">
           <div className="ph"><h2>본부장 판단 필요 <small className="cnt">{blocked.length + ext.length}</small></h2><span className="muted sm">막힌 일과 연장 요청은 이 칸으로 바로 옵니다.</span></div>
-          <ul className="rls">
+          <CutList n={blocked.length + ext.length}>
             {blocked.map((r) => <RowLine key={"b" + r.id} r={r} extra={<span className="bnote">막힘 · {r.blocked}</span>} />)}
             {ext.map((r) => (
               <RowLine key={"e" + r.id} r={r} extra={
@@ -556,7 +570,7 @@ export function NudgeBoard({ rows }: { rows: Row[] }) {
                 </>
               } />
             ))}
-          </ul>
+          </CutList>
         </section>
       )}
 
@@ -596,7 +610,7 @@ export function NudgeBoard({ rows }: { rows: Row[] }) {
                 </button>
               )}
             </div>
-            <ul className="rls">{list.map((r) => <RowLine key={r.id} r={r} extra={nudgeBtn(r)} />)}</ul>
+            <CutList n={list.length}>{list.map((r) => <RowLine key={r.id} r={r} extra={nudgeBtn(r)} />)}</CutList>
           </section>
         );
       })}
@@ -604,7 +618,7 @@ export function NudgeBoard({ rows }: { rows: Row[] }) {
       {reported.length > 0 && (
         <section className="panel">
           <div className="ph"><h2>완료 확인 대기 <small className="cnt">{reported.length}</small></h2><span className="muted sm">책임자가 확인하면 완료로 셉니다.</span></div>
-          <ul className="rls">
+          <CutList n={reported.length}>
             {reported.map((r) => (
               <RowLine key={r.id} r={r} extra={isLead(r.team) && (
                 <>
@@ -613,14 +627,14 @@ export function NudgeBoard({ rows }: { rows: Row[] }) {
                 </>
               )} />
             ))}
-          </ul>
+          </CutList>
         </section>
       )}
 
       {unassigned.length > 0 && (
         <section className="panel">
           <div className="ph"><h2>배정 필요 <small className="cnt">{unassigned.length}</small></h2><span className="muted sm">담당자나 기한이 비어 있어 지연을 셀 수 없습니다.</span></div>
-          <ul className="rls">{unassigned.map((r) => <RowLine key={r.id} r={r} />)}</ul>
+          <CutList n={unassigned.length}>{unassigned.map((r) => <RowLine key={r.id} r={r} />)}</CutList>
         </section>
       )}
 
