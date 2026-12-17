@@ -26,9 +26,9 @@ const TILE_ICON: Record<string, React.ReactNode> = {
   need: <><circle cx="12" cy="9" r="3.5" /><path d="M5 20c1-4 4-6 7-6s6 2 7 6" /></>,
   score: <path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7Z" />,
 };
-function Tile({ n, l, s, tone, icon }: { n: React.ReactNode; l: string; s?: string; tone?: "bad" | "warn" | "good"; icon?: string }) {
+function Tile({ n, l, s, tone, icon, cls }: { n: React.ReactNode; l: string; s?: string; tone?: "bad" | "warn" | "good"; icon?: string; cls?: string }) {
   return (
-    <div className={"tile" + (tone ? " t-" + tone : "")}>
+    <div className={"tile" + (tone ? " t-" + tone : "") + (cls ? " " + cls : "")}>
       {icon && <svg className="t-ic" viewBox="0 0 24 24" aria-hidden="true">{TILE_ICON[icon]}</svg>}
       <div className="l">{l}</div>
       <div className="n">{n}</div>
@@ -91,7 +91,7 @@ export function Overview({ rows, team }: { rows: Row[]; team: string }) {
   return (
     <>
       <div className="tiles">
-        <Tile icon="run" n={<>{live.length}<small className="t-of"> / {rows.length}</small></>} l="진행 중" s={`${team || "전 부서"} 담당 ${rows.length}건 중 완료 제외`} />
+        <Tile icon="run" cls="m-hide" n={<>{live.length}<small className="t-of"> / {rows.length}</small></>} l="진행 중" s={`${team || "전 부서"} 담당 ${rows.length}건 중 완료 제외`} />
         <Tile icon="late" n={late} l="지연" s={bossLate + longLate.length ? `본부장 보고 ${bossLate} · 장기 ${longLate.length}` : "기한을 넘긴 일"} tone={late ? "bad" : undefined} />
         <Tile icon="wait" n={n("reported")} l="확인 대기" s="완료 보고 후 확인 전" />
         <Tile icon="need" n={n("unassigned")} l="배정 필요" s="담당자·기한 없음" tone={n("unassigned") ? "warn" : undefined} />

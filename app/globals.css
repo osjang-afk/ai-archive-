@@ -936,7 +936,9 @@ i.s-unassigned,.s-unassigned i{background:transparent;box-shadow:inset 0 0 0 1.5
   .dirx .hero-line{display:none}
   .dirx .hero-act{grid-area:act;margin:0;gap:6px;flex-wrap:nowrap}
   .dirx .hero-act .btn{padding:7px 12px;font-size:12.5px;white-space:nowrap;box-shadow:none}
-  .dirx .tiles{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+  /* 숫자 칸: 보이는 칸 수만큼 한 줄로(진행 중 칸은 위 한 줄에 있어 뺌) */
+  .dirx .tiles{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+  .dirx .tile.m-hide{display:none}
   /* 숫자 칸: 숫자와 칸을 작게 */
   .dirx .tiles{gap:5px;margin-bottom:10px}
   .dirx .tile{padding:6px 3px 5px;text-align:center;border-radius:12px;box-shadow:none}
@@ -944,7 +946,8 @@ i.s-unassigned,.s-unassigned i{background:transparent;box-shadow:inset 0 0 0 1.5
   .dirx .tile .t-ic,.dirx .tile .s{display:none}
   .dirx .tile .l{font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .dirx .tile .n{font-size:15px;font-weight:700;line-height:1.25}
-  .dirx .tile .n .t-of{display:block;font-size:9.5px;font-weight:500;margin:0}
+  .dirx .tile .n .t-of{display:none}
+  .dirx .tile .n{font-size:17px}
   /* 지시 카드: 그림 빼고, 글자·여백을 줄여 한 장을 낮게 */
   .dirx .dthumb{display:none}
   .dirx .dcards{gap:8px}
@@ -998,5 +1001,17 @@ i.s-unassigned,.s-unassigned i{background:transparent;box-shadow:inset 0 0 0 1.5
   .dirx .dalert-b:not(.bad){background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
   .dirx .dalert-b .da-full{display:none}
   .dirx .dalert-b .da-short{display:inline;overflow:hidden;text-overflow:ellipsis}
+}
+/* 휴대폰: 지시 대장 화면 줄이기 */
+@media (max-width:600px){
+  .dirx .board{padding:12px 10px;border-radius:16px}
+  .dirx .bh{gap:8px;padding-bottom:8px;border-bottom-width:1px;align-items:center}
+  .dirx .bh h2{font-size:16px}
+  .dirx .bh h2 small{font-size:12px}
+  .dirx .tools{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:5px}
+  .dirx .tools .search{min-width:0;font-size:13px;padding:7px 10px}
+  .dirx .tools select{font-size:11.5px;padding:6px 4px;max-width:92px}
+  .dirx .board .bempty{padding:18px 6px;font-size:13px}
+  .dirx .board .foot{padding-top:8px}
 }
 @media (max-width:380px){.dirx .vtab{font-size:11.5px;padding:6px 4px}.dirx .vtab .vn{display:none}}
