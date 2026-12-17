@@ -244,17 +244,20 @@ export default function Directives({ directives, assignments, intake, leads, rul
             <div className="dalert">
               {!me && (
                 <button className="dalert-b" onClick={() => setNaming(true)} title="로그인은 필요 없어요. 이름만 정하면 「내 할 일」이 모이고, 보고·독려에 이름이 남아요.">
-                  로그인 없이 <b>내 이름</b>만 정하면 「내 할 일」이 모여요 <u>내 이름 정하기</u>
+                  <span className="da-full">로그인 없이 <b>내 이름</b>만 정하면 「내 할 일」이 모여요 <u>내 이름 정하기</u></span>
+                  <span className="da-short">👤 내 이름 정하기</span>
                 </button>
               )}
               {myLate > 0 && view !== "my" && (
                 <button className="dalert-b bad" onClick={() => go("my")}>
-                  내 일 중 <b>{myLate}건</b>이 기한을 넘겼습니다. <u>내 할 일 보기</u>
+                  <span className="da-full">내 일 중 <b>{myLate}건</b>이 기한을 넘겼습니다. <u>내 할 일 보기</u></span>
+                  <span className="da-short">⏰ 내 지연 <b>{myLate}건</b></span>
                 </button>
               )}
               {waitN > 0 && view !== "my" && (
                 <button className="dalert-b" onClick={() => go("nudge")}>
-                  확인·연장 승인을 기다리는 일 <b>{waitN}건</b> <u>독려판에서 처리</u>
+                  <span className="da-full">확인·연장 승인을 기다리는 일 <b>{waitN}건</b> <u>독려판에서 처리</u></span>
+                  <span className="da-short">📋 확인 대기 <b>{waitN}건</b></span>
                 </button>
               )}
             </div>

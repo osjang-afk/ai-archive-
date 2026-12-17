@@ -924,6 +924,7 @@ i.s-unassigned,.s-unassigned i{background:transparent;box-shadow:inset 0 0 0 1.5
 
 /* ── 휴대폰(600px 이하) 화면 줄이기 ── */
 .dg-more{display:none}
+.da-short{display:none}
 @media (max-width:600px){
   .dirx .hero-card,.dirx .panel.journey{display:none}
   .dirx .hero{gap:10px}
@@ -944,4 +945,10 @@ i.s-unassigned,.s-unassigned i{background:transparent;box-shadow:inset 0 0 0 1.5
   .dirx .dtabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
   .dirx .dtabs::-webkit-scrollbar{display:none}
   .dirx .dtab{flex:none}
+  /* 안내 띠 → 단순 버튼 */
+  .dirx .dalert{flex-wrap:nowrap;gap:8px}
+  .dirx .dalert-b{flex:1;min-width:0;display:flex;justify-content:center;padding:11px 10px;border-radius:999px;font-size:14px;font-weight:700;text-align:center;white-space:nowrap}
+  .dirx .dalert-b:not(.bad){background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .dirx .dalert-b .da-full{display:none}
+  .dirx .dalert-b .da-short{display:inline;overflow:hidden;text-overflow:ellipsis}
 }
