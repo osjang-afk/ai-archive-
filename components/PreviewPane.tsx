@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { Item } from "@/lib/types";
-import { BossBadge, Cover, isArtifact, itemHref, kindLabel, who, ymd, type Pub } from "./shared";
+import { BossBadge, Cover, PausedBadge, isArtifact, itemHref, kindLabel, who, ymd, type Pub } from "./shared";
 
 const DEF_W = 760;
 const KEY = "aia-panew";
@@ -119,10 +119,11 @@ export default function PreviewPane({
               {item.file_path && <><dt>첨부</dt><dd><button className="lnk" onClick={onFile}>{item.file_name || "첨부 파일"}</button></dd></>}
             </dl>
             {isArtifact(item.url) && <BossBadge i={item} full />}
+            <PausedBadge i={item} full />
             <Link className="btn btn-use" href={itemHref(item.id)}>
               <Ico d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9l-6-6zM14 3v6h6" />자세히 보기
             </Link>
-            {link && <a className="btn ghost btn-open" href={link} target="_blank" rel="noopener noreferrer">링크 열기 ↗</a>}
+            {link && <a className="btn ghost btn-open" href={link} target="_blank" rel="noopener noreferrer">{item.link_state === "paused" ? "링크 열기 ↗ (지금은 정지됨)" : "링크 열기 ↗"}</a>}
             {canEdit && (
               <div className="frow sp-edit">
                 <button className="btn ghost sm" onClick={onEdit}>수정</button>

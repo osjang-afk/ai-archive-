@@ -19,4 +19,6 @@ export type Item = {
   author_name: string | null;
   author_email: string | null;
   created_at: string;
+  // 서버가 링크 앱 상태를 점검한 결과(lib/linkHealth.ts). paused: 앱이 정지되어 열리지 않음
+  link_state?: "paused" | null;
 };

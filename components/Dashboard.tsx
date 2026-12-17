@@ -8,7 +8,7 @@ import type { ArchiveData } from "@/lib/load";
 import TrendChart from "./TrendChart";
 import PreviewPane from "./PreviewPane";
 import {
-  BOSS_EMAIL, BUCKET, Cover, BossBadge, Gnb, PAGES, SITE, SKILL, THUMBS, bossState, isArtifact, isToday, kindLabel, ko, md,
+  BOSS_EMAIL, BUCKET, Cover, BossBadge, PausedBadge, Gnb, PAGES, SITE, SKILL, THUMBS, bossState, isArtifact, isToday, kindLabel, ko, md,
   skillPrompt, usePub, who, ymd, type Me, type Page, type Pub,
 } from "./shared";
 
@@ -395,9 +395,10 @@ function Card({ i, pub, on, onOpen }: { i: Item; pub: Pub; on: boolean; onOpen: 
   const b = bossState(i);
   return (
     <article className={"card" + (on ? " on" : "")}>
-      <div className="tb">
+      <div className={"tb" + (i.link_state === "paused" ? " paused" : "")}>
         <Cover i={i} pub={pub} />
         {b && b.tone !== "ok" && <span className="cd-boss"><BossBadge i={i} /></span>}
+        {i.link_state === "paused" && <span className="cd-boss"><PausedBadge i={i} /></span>}
         <span className="hoverpill">미리 보기</span>
       </div>
       <div className="meta">
@@ -425,6 +426,7 @@ function Row({ i, onOpen }: { i: Item; onOpen: () => void }) {
         {(i.tools ?? []).slice(0, 2).map((t) => <span key={t} className="tool">{t}</span>)}
         {(i.tools?.length ?? 0) > 2 && <span className="tool more">+{i.tools.length - 2}</span>}
         {i.file_path && <span className="clip">첨부</span>}
+        {i.link_state === "paused" && <span className="clip off" title="앱이 일시정지되어 링크가 열리지 않습니다">⏸ 앱 정지</span>}
         {isToday(i.created_at) && <span className="nb" title="오늘 등록">N</span>}
       </button>
       <span className="bm">

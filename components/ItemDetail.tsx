@@ -12,7 +12,7 @@ import { createClient } from "@/lib/supabase/client";
 import type { Item } from "@/lib/types";
 import type { ItemData } from "@/lib/load";
 import {
-  BUCKET, BossBadge, Cover, Gnb, SITE, SKILL, isArtifact, kindLabel, skillPrompt, usePub, who, ymd,
+  BUCKET, BossBadge, Cover, Gnb, PausedBadge, SITE, SKILL, isArtifact, kindLabel, skillPrompt, usePub, who, ymd,
 } from "./shared";
 
 const teamHref = (t: string) => "/depts#t=" + encodeURIComponent(t);
@@ -88,6 +88,7 @@ export default function ItemDetail({ item, me, isAdmin, signedIn, loadError }: I
             <span className="chip2 kind">{kindLabel(item)}</span>
             {item.tools?.map((t) => <span key={t} className="chip2">{t}</span>)}
             <span className="sp-gap" />
+            {item.link_state === "paused" && <PausedBadge i={item} />}
             {link && <a className="btn ghost sm" href={link} target="_blank" rel="noopener noreferrer">링크 열기 ↗</a>}
           </div>
           <div>
@@ -103,10 +104,12 @@ export default function ItemDetail({ item, me, isAdmin, signedIn, loadError }: I
             <section className="ypanel">
               <div className="yph"><h2>자동화 링크</h2><span className="sp-gap" /><span className="muted sm">{who(item)} · {ymd(item.created_at)}</span></div>
               {link && (
-                <a className="yaltlink" href={link} target="_blank" rel="noopener noreferrer">
-                  <b>{isArtifact(link) ? "Claude 아티팩트" : host || link}</b><span className="muted">{link}</span><em>열기 ↗</em>
+                <a className={"yaltlink" + (item.link_state === "paused" ? " off" : "")} href={link} target="_blank" rel="noopener noreferrer">
+                  <b>{isArtifact(link) ? "Claude 아티팩트" : host || link}</b><span className="muted">{link}</span>
+                  <em>{item.link_state === "paused" ? "열기 ↗ (지금은 앱이 정지되어 열리지 않습니다)" : "열기 ↗"}</em>
                 </a>
               )}
+              <PausedBadge i={item} full />
               {item.file_path && (
                 <button className="yaltlink" onClick={openFile}>
                   <b>첨부 파일</b><span className="muted">{item.file_name || "첨부 파일"}</span><em>내려받기 ↓</em>

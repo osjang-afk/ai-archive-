@@ -262,6 +262,11 @@ textarea{resize:vertical;min-height:90px;line-height:1.6}
 .boss.warn,.boss.wait{background:var(--warn-soft);color:var(--warn)}
 .boss.bad{background:var(--bad-soft);color:var(--bad)}
 .cd-boss{position:absolute;right:8px;top:8px;z-index:2;pointer-events:none}
+/* 링크 앱이 정지된 자동화: 썸네일을 흐리게, 목록에는 빨간 「앱 정지」 */
+.tb.paused .cover{filter:grayscale(.85);opacity:.7}
+.clip.off{background:var(--bad-soft);color:var(--bad)}
+.yaltlink.off{border-color:color-mix(in oklab,var(--bad) 35%,var(--line))}
+.yaltlink.off em{color:var(--bad)}
 .cd-boss .boss{box-shadow:0 2px 8px rgba(0,0,0,.18);font-size:10.5px;padding:2px 8px}
 /* 미리 보기 → 자세히 보기 */
 .dw-more{margin-left:auto;gap:4px}

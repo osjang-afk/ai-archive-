@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isConfigured } from "@/lib/supabase/env";
 import type { Item } from "@/lib/types";
+import { checkHost, linkStates } from "@/lib/linkHealth";
 
 // 로그인하지 않은 방문자에게는 등록자 이메일을 내려보내지 않습니다.
 const PUBLIC_COLS =
@@ -34,8 +35,10 @@ export async function loadArchive(): Promise<ArchiveData | null> {
     user ? supabase.rpc("is_admin") : Promise.resolve({ data: false }),
   ]);
   const me = user && member.data ? { id: user.id, email: user.email ?? "" } : null;
+  const rows = (items.data ?? []) as unknown as Item[];
+  const states = await linkStates(rows.map((i) => i.url));
   return {
-    items: (items.data ?? []) as unknown as Item[],
+    items: rows.map((i) => ({ ...i, link_state: states[checkHost(i.url) ?? ""] ?? null })),
     teamList: (teams.data ?? []).map((t) => t.name as string),
     me,
     signedIn: Boolean(user),
@@ -64,8 +67,10 @@ export async function loadItem(id: string): Promise<ItemData | null> {
     user ? supabase.rpc("is_admin") : Promise.resolve({ data: false }),
   ]);
   const me = user && member.data ? { id: user.id, email: user.email ?? "" } : null;
+  const one = (row.data ?? null) as unknown as Item | null;
+  const states = one ? await linkStates([one.url]) : {};
   return {
-    item: (row.data ?? null) as unknown as Item | null,
+    item: one ? { ...one, link_state: states[checkHost(one.url) ?? ""] ?? null } : null,
     me,
     signedIn: Boolean(user),
     isAdmin: Boolean(me && admin.data),

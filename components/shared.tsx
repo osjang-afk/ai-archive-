@@ -128,6 +128,18 @@ export function BossBadge({ i, full = false }: { i: Item; full?: boolean }) {
   );
 }
 
+// 링크 앱 정지 표시. 서버가 10분마다 앱을 열어 보고(lib/linkHealth.ts) 정지된 앱에만 붙입니다.
+export const PAUSED_HELP = "이 앱은 지금 일시정지되어 링크를 눌러도 열리지 않습니다. 등록 부서에서 Vercel 정지를 풀면 이 표시는 저절로 사라집니다.";
+export function PausedBadge({ i, full = false }: { i: Item; full?: boolean }) {
+  if (i.link_state !== "paused") return null;
+  return (
+    <span className="boss bad" title={PAUSED_HELP}>
+      ⏸ 앱 일시정지됨
+      {full && <small>{PAUSED_HELP}</small>}
+    </span>
+  );
+}
+
 // 상단 메뉴(왼쪽 메뉴 없이 이 줄 하나로 이동합니다)
 export function Gnb({
   page, me, isAdmin, signedIn, onAdd, onNav,
