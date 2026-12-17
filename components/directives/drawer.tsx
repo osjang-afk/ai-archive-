@@ -16,6 +16,7 @@ export function RowDrawer({ r, act, onAct, onClose }: { r: Row; act: Act; onAct:
   const [block, setBlock] = useState(r.blocked ?? "");
   const [reject, setReject] = useState("");
   const [busy, setBusy] = useState(false);
+  const [fullDesc, setFullDesc] = useState(false);
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -54,7 +55,10 @@ export function RowDrawer({ r, act, onAct, onClose }: { r: Row; act: Act; onAct:
           </div>
         </div>
         <div className="dw-b">
-          {d.body && <p className="desc">{d.body}</p>}
+          {d.body && <p className={"desc" + (fullDesc ? "" : " m-clamp")}>{d.body}</p>}
+          {d.body && d.body.length > 90 && (
+            <button className="desc-more" onClick={() => setFullDesc(!fullDesc)}>{fullDesc ? "접기" : "원문 전체 보기"}</button>
+          )}
           <dl className="vmeta">
             <dt>부서</dt><dd>{r.team}</dd>
             <dt>담당</dt><dd>{personName(r)}{r.assignee_email && <small className="muted"> {r.assignee_email}</small>}</dd>
