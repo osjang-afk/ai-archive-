@@ -976,6 +976,7 @@ i.s-unassigned,.s-unassigned i{background:transparent;box-shadow:inset 0 0 0 1.5
   .dirx .dg-h b{font-size:14.5px}
   .dirx .dg-dot{width:10px;height:10px}
   .dirx .dg-n{font-size:12px}
+  .dirx .dg-n em{display:none}
   .dirx .dcard.m-extra{display:none}
   .dirx .dg-more{display:block;width:100%;margin-top:8px;padding:8px;border:0;border-radius:12px;background:var(--surface);color:var(--accent2,var(--accent));font:inherit;font-weight:700;font-size:13px;cursor:pointer;box-shadow:inset 0 0 0 1px var(--line2)}
   .dirx .vtabs{position:sticky;top:var(--gnbh);z-index:20;background:var(--bg);box-shadow:0 6px 12px -10px rgba(0,0,0,.25)}
