@@ -161,6 +161,7 @@ const GROUPS: { k: GroupKey; label: string; hint: string }[] = [
   { k: "done", label: "완료", hint: "모든 담당이 끝난 지시" },
 ];
 const FOLD_KEY = "dir.fold";
+const MOBILE_FIRST = 5; // 휴대폰에서 묶음마다 먼저 보여 줄 카드 수
 const readFold = () => { try { return localStorage.getItem(FOLD_KEY) ?? "[]"; } catch { return "[]"; } };
 const subFold = (cb: () => void) => {
   window.addEventListener(FOLD_KEY, cb);
@@ -185,6 +186,7 @@ export function DirGroups({ list, team }: { list: Directive[]; team?: string }) 
     try { localStorage.setItem(FOLD_KEY, JSON.stringify(next)); } catch {}
     window.dispatchEvent(new Event(FOLD_KEY));
   };
+  const [more, setMore] = useState<GroupKey[]>([]); // 휴대폰에서 다 펼친 묶음
   const by = new Map<GroupKey, Directive[]>();
   for (const d of list) {
     const rs = (byDir.get(d.id) ?? NONE).filter((r) => !team || r.team === team);
@@ -205,7 +207,16 @@ export function DirGroups({ list, team }: { list: Directive[]; team?: string }) 
               <small>{g.hint}</small>
               <span className="dg-tog">{closed ? "펼치기" : "숨기기"}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></span>
             </button>
-            {!closed && (ds.length ? <DirCards list={ds} team={team} /> : <p className="dg-empty">해당하는 지시가 없어요.</p>)}
+            {!closed && (ds.length ? (
+              <>
+                <DirCards list={ds} team={team} fold={more.includes(g.k) ? undefined : MOBILE_FIRST} />
+                {ds.length > MOBILE_FIRST && (
+                  <button className="dg-more" onClick={() => setMore(more.includes(g.k) ? more.filter((x) => x !== g.k) : [...more, g.k])}>
+                    {more.includes(g.k) ? "접기" : `${ds.length - MOBILE_FIRST}건 더 보기`}
+                  </button>
+                )}
+              </>
+            ) : <p className="dg-empty">해당하는 지시가 없어요.</p>)}
           </section>
         );
       })}
@@ -213,18 +224,20 @@ export function DirGroups({ list, team }: { list: Directive[]; team?: string }) 
   );
 }
 
-export function DirCards({ list, team }: { list: Directive[]; team?: string }) {
+// fold: 휴대폰(600px 이하)에서 이 순번부터는 「더 보기」를 눌러야 보입니다. PC는 모두 보입니다.
+export function DirCards({ list, team, fold }: { list: Directive[]; team?: string; fold?: number }) {
   const [openId, setOpenId] = useState<string | null>(null);
   return (
     <ul className="dcards">
-      {list.map((d) => (
-        <DirCard key={d.id} d={d} team={team} open={openId === d.id} onToggle={() => setOpenId(openId === d.id ? null : d.id)} />
+      {list.map((d, i) => (
+        <DirCard key={d.id} d={d} team={team} extra={fold !== undefined && i >= fold && openId !== d.id}
+          open={openId === d.id} onToggle={() => setOpenId(openId === d.id ? null : d.id)} />
       ))}
     </ul>
   );
 }
 
-function DirCard({ d, team, open, onToggle }: { d: Directive; team?: string; open: boolean; onToggle: () => void }) {
+function DirCard({ d, team, open, extra, onToggle }: { d: Directive; team?: string; open: boolean; extra?: boolean; onToggle: () => void }) {
   const { byDir, canEdit, openForm, teamList } = useDir();
   const all = byDir.get(d.id) ?? NONE;
   const done = all.filter((r) => r.status === "done").length;
@@ -247,7 +260,7 @@ function DirCard({ d, team, open, onToggle }: { d: Directive; team?: string; ope
   const tone = all.length === 0 ? "unassigned" : done === all.length ? "done" : worstOf(all);
 
   return (
-    <li className={`dcard t-${tone}` + (open ? " open" : "")} id={`dc-${d.id}`}>
+    <li className={`dcard t-${tone}` + (open ? " open" : "") + (extra ? " m-extra" : "")} id={`dc-${d.id}`}>
       <button
         className="dcard-hit" aria-expanded={open}
         onClick={() => {
