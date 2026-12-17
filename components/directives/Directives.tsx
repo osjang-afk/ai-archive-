@@ -290,6 +290,18 @@ export default function Directives({ directives, assignments, intake, leads, rul
               })}
             </nav>
           )}
+          {teamTabs && (() => {
+            // 휴대폰에서는 부서 버튼에 숫자를 빼고, 고른 부서의 숫자만 여기 한 줄로 보여 줍니다
+            const sel = team ? rows.filter((r) => r.team === team) : rows;
+            const live = sel.filter((r) => r.status !== "done");
+            const late = live.filter((r) => r.sig.s === "late").length;
+            return (
+              <p className="dsel">
+                <b>{team || "전체"}</b> 진행 <b>{live.length}</b>건 / 전체 {sel.length}건
+                {late > 0 && <span className="dsel-late"> · 지연 {late}건</span>}
+              </p>
+            );
+          })()}
 
           <div className="stack dview">
             {view === "overview" && <Overview rows={scoped} team={team} />}

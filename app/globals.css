@@ -925,6 +925,7 @@ i.s-unassigned,.s-unassigned i{background:transparent;box-shadow:inset 0 0 0 1.5
 /* ── 휴대폰(600px 이하) 화면 줄이기 ── */
 .dg-more{display:none}
 .da-short{display:none}
+.dsel{display:none}
 @media (max-width:600px){
   .dirx .hero-card,.dirx .panel.journey{display:none}
   .dirx .hero{gap:10px}
@@ -945,6 +946,12 @@ i.s-unassigned,.s-unassigned i{background:transparent;box-shadow:inset 0 0 0 1.5
   .dirx .dtabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
   .dirx .dtabs::-webkit-scrollbar{display:none}
   .dirx .dtab{flex:none}
+  /* 부서 버튼: 숫자는 빼고(지연만 빨간 점), 고른 부서의 숫자는 아래 한 줄로 */
+  .dirx .dtab .dn{display:none}
+  .dirx .dtab .dn.late{display:inline-block;width:7px;height:7px;padding:0;font-size:0;line-height:0;border-radius:50%;background:var(--bad)}
+  .dirx .dsel{display:block;margin:2px 4px 10px;font-size:13.5px;color:var(--muted)}
+  .dirx .dsel b{color:var(--ink)}
+  .dirx .dsel-late{color:var(--bad);font-weight:700}
   /* 안내 띠 → 단순 버튼 */
   .dirx .dalert{flex-wrap:nowrap;gap:8px}
   .dirx .dalert-b{flex:1;min-width:0;display:flex;justify-content:center;padding:11px 10px;border-radius:999px;font-size:14px;font-weight:700;text-align:center;white-space:nowrap}
