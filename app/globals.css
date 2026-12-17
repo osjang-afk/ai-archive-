@@ -928,10 +928,14 @@ i.s-unassigned,.s-unassigned i{background:transparent;box-shadow:inset 0 0 0 1.5
 .dsel{display:none}
 @media (max-width:600px){
   .dirx .hero-card,.dirx .panel.journey{display:none}
-  .dirx .hero{gap:10px}
-  .dirx .hero-l{padding:16px 18px}
-  .dirx .hero-l h1{font-size:20px}
+  /* 인사말 카드: 날짜·인사는 왼쪽, 단추는 오른쪽에 한 줄로 작게 */
+  .dirx .hero{gap:8px;margin:2px 0 10px}
+  .dirx .hero-l{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"date act" "h1 act";align-items:center;gap:0 10px;padding:10px 12px 10px 16px;border-radius:16px}
+  .dirx .hero-date{grid-area:date;font-size:11px}
+  .dirx .hero-l h1{grid-area:h1;font-size:16px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .dirx .hero-line{display:none}
+  .dirx .hero-act{grid-area:act;margin:0;gap:6px;flex-wrap:nowrap}
+  .dirx .hero-act .btn{padding:7px 12px;font-size:12.5px;white-space:nowrap;box-shadow:none}
   .dirx .tiles{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
   .dirx .tile{padding:9px 6px 8px;text-align:center;border-radius:14px}
   .dirx .tile .t-ic,.dirx .tile .s{display:none}
@@ -954,7 +958,7 @@ i.s-unassigned,.s-unassigned i{background:transparent;box-shadow:inset 0 0 0 1.5
   .dirx .dsel-late{color:var(--bad);font-weight:700}
   /* 안내 띠 → 단순 버튼 */
   .dirx .dalert{flex-wrap:nowrap;gap:8px}
-  .dirx .dalert-b{flex:1;min-width:0;display:flex;justify-content:center;padding:11px 10px;border-radius:999px;font-size:14px;font-weight:700;text-align:center;white-space:nowrap}
+  .dirx .dalert-b{flex:1;min-width:0;display:flex;justify-content:center;padding:8px 10px;border-radius:999px;font-size:13px;font-weight:700;text-align:center;white-space:nowrap}
   .dirx .dalert-b:not(.bad){background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
   .dirx .dalert-b .da-full{display:none}
   .dirx .dalert-b .da-short{display:inline;overflow:hidden;text-overflow:ellipsis}
