@@ -950,6 +950,13 @@ i.s-unassigned,.s-unassigned i{background:transparent;box-shadow:inset 0 0 0 1.5
   .dirx .dtabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
   .dirx .dtabs::-webkit-scrollbar{display:none}
   .dirx .dtab{flex:none}
+  /* 탭 메뉴 작게: 화면 탭 6개를 한 줄에, 부서 탭도 얇게 */
+  .dirx .vtabs{width:100%;gap:2px;padding:3px;margin-bottom:8px}
+  .dirx .vtab{flex:1 1 auto;justify-content:center;padding:6px 6px;font-size:12.5px;gap:3px;letter-spacing:-.02em;white-space:nowrap}
+  .dirx .vtab .vn{font-size:10px;padding:0 5px;line-height:15px}
+  .dirx .vload{display:none}
+  .dirx .dtabs{gap:5px;margin-bottom:2px}
+  .dirx .dtab{padding:5px 11px;font-size:12.5px}
   /* 부서 버튼: 숫자는 빼고(지연만 빨간 점), 고른 부서의 숫자는 아래 한 줄로 */
   .dirx .dtab .dn{display:none}
   .dirx .dtab .dn.late{display:inline-block;width:7px;height:7px;padding:0;font-size:0;line-height:0;border-radius:50%;background:var(--bad)}
@@ -963,3 +970,4 @@ i.s-unassigned,.s-unassigned i{background:transparent;box-shadow:inset 0 0 0 1.5
   .dirx .dalert-b .da-full{display:none}
   .dirx .dalert-b .da-short{display:inline;overflow:hidden;text-overflow:ellipsis}
 }
+@media (max-width:380px){.dirx .vtab{font-size:11.5px;padding:6px 4px}.dirx .vtab .vn{display:none}}
