@@ -927,7 +927,7 @@ i.s-unassigned,.s-unassigned i{background:transparent;box-shadow:inset 0 0 0 1.5
 .da-short{display:none}
 .dsel{display:none}
 @media (max-width:600px){
-  .dirx .hero-card,.dirx .panel.journey{display:none}
+  .dirx .hero-card,.dirx .panel.journey,.dirx .panel.dscore{display:none}
   /* 인사말 카드: 날짜·인사는 왼쪽, 단추는 오른쪽에 한 줄로 작게 */
   .dirx .hero{gap:8px;margin:2px 0 10px}
   .dirx .hero-l{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"date act" "h1 act";align-items:center;gap:0 10px;padding:10px 12px 10px 16px;border-radius:16px}
@@ -937,15 +937,44 @@ i.s-unassigned,.s-unassigned i{background:transparent;box-shadow:inset 0 0 0 1.5
   .dirx .hero-act{grid-area:act;margin:0;gap:6px;flex-wrap:nowrap}
   .dirx .hero-act .btn{padding:7px 12px;font-size:12.5px;white-space:nowrap;box-shadow:none}
   .dirx .tiles{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
-  .dirx .tile{padding:9px 6px 8px;text-align:center;border-radius:14px}
+  /* 숫자 칸: 숫자와 칸을 작게 */
+  .dirx .tiles{gap:5px;margin-bottom:10px}
+  .dirx .tile{padding:6px 3px 5px;text-align:center;border-radius:12px;box-shadow:none}
+  .dirx .tile:hover{transform:none}
   .dirx .tile .t-ic,.dirx .tile .s{display:none}
-  .dirx .tile .l{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .dirx .tile .n{font-size:19px;line-height:1.2}
-  .dirx .tile .n .t-of{display:block;font-size:10.5px;margin:0}
+  .dirx .tile .l{font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dirx .tile .n{font-size:15px;font-weight:700;line-height:1.25}
+  .dirx .tile .n .t-of{display:block;font-size:9.5px;font-weight:500;margin:0}
+  /* 지시 카드: 그림 빼고, 글자·여백을 줄여 한 장을 낮게 */
   .dirx .dthumb{display:none}
-  .dirx .dcard-hit{padding-top:13px;gap:7px}
+  .dirx .dcards{gap:8px}
+  .dirx .dcard{border-radius:14px}
+  .dirx .dcard::before{width:4px}
+  .dirx .dcard-hit{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;padding:10px 12px 10px 15px}
+  .dirx .dcard-top,.dirx .dcard-title,.dirx .dcard-reach{grid-column:1/-1}
+  .dirx .dcard-top{font-size:11px;gap:5px}
+  .dirx .dcard-top .kchip{font-size:10px;padding:0 5px}
+  .dirx .dcard-tog{font-size:11px;padding:1px 8px}
+  .dirx .dcard-title{font-size:14px;line-height:1.4;-webkit-line-clamp:2}
+  .dirx .dcard.open .dcard-title{font-size:15px}
+  .dirx .dcard-reach{font-size:11.5px;gap:6px}
+  .dirx .dcard-dots{gap:2px}
+  .dirx .dcard-dots i{width:7px;height:7px;border-radius:2px}
+  .dirx .dcard-prog{gap:6px;font-size:11px}
+  .dirx .dcard-prog .dl-bar{height:5px}
+  .dirx .dcard-prog .mono{font-size:11px}
+  .dirx .dcard-tags{min-height:0;gap:4px;justify-content:flex-end}
+  .dirx .dcard-tags:empty{display:none}
+  .dirx .dcard-tags .sig{font-size:10.5px;padding:1px 7px}
+  /* 묶음 제목도 얇게 */
+  .dirx .dgroups{gap:10px}
+  .dirx .dgroup{padding:2px 8px 8px;border-radius:16px}
+  .dirx .dg-h{padding:8px 4px;gap:8px}
+  .dirx .dg-h b{font-size:14.5px}
+  .dirx .dg-dot{width:10px;height:10px}
+  .dirx .dg-n{font-size:12px}
   .dirx .dcard.m-extra{display:none}
-  .dirx .dg-more{display:block;width:100%;margin-top:10px;padding:11px;border:0;border-radius:14px;background:var(--surface);color:var(--accent2,var(--accent));font:inherit;font-weight:700;font-size:14px;cursor:pointer;box-shadow:inset 0 0 0 1px var(--line2)}
+  .dirx .dg-more{display:block;width:100%;margin-top:8px;padding:8px;border:0;border-radius:12px;background:var(--surface);color:var(--accent2,var(--accent));font:inherit;font-weight:700;font-size:13px;cursor:pointer;box-shadow:inset 0 0 0 1px var(--line2)}
   .dirx .vtabs{position:sticky;top:var(--gnbh);z-index:20;background:var(--bg);box-shadow:0 6px 12px -10px rgba(0,0,0,.25)}
   .dirx .dtabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
   .dirx .dtabs::-webkit-scrollbar{display:none}
