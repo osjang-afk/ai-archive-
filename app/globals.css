@@ -1077,4 +1077,34 @@ i.s-unassigned,.s-unassigned i{background:transparent;box-shadow:inset 0 0 0 1.5
   .dirx .rnew.m-cut>li:nth-child(n+6){display:none}
   .dirx .report .dg-more{margin-top:0}
 }
+/* 관리 화면 묶음: 배치는 그대로 (휴대폰 규칙 범위용) */
+.adm{display:contents}
+/* 휴대폰: 관리 화면 줄이기 */
+@media (max-width:600px){
+  .dirx .adm .ph>.muted{display:none}
+  .dirx .ap-steps{gap:5px}
+  .dirx .ap-steps li{padding:7px 10px;gap:8px;align-items:center;border-radius:12px}
+  .dirx .ap-steps small{display:none}
+  .dirx .ap-steps b{font-size:12.5px}
+  .dirx .ap-ic{width:26px;height:26px;font-size:14px;border-radius:8px}
+  .dirx .ap-road{grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin-top:10px}
+  .dirx .ap-r{padding:16px 6px 0 0}
+  .dirx .ap-r::before{display:block}
+  .dirx .ap-r i{top:0;width:13px;height:13px}
+  .dirx .ap-r b{font-size:11.5px;word-break:keep-all}
+  .dirx .ap-r small{font-size:10.5px}
+  .dirx .dc-grid{gap:6px}
+  .dirx .dc{flex-direction:row;flex-wrap:wrap;gap:5px;padding:8px;border-radius:12px}
+  .dirx .dc legend{float:left;flex:0 0 100%;font-size:12.5px;margin-bottom:0}
+  .dirx .dc-o{position:relative;flex:1 1 0;min-width:0;padding:7px 4px;justify-content:center;text-align:center;border-radius:10px}
+  .dirx .dc-o input{position:absolute;opacity:0;pointer-events:none}
+  .dirx .dc-o b{font-size:12px;word-break:keep-all}
+  .dirx .dc-o small{display:none}
+  .dirx .dc-check{font-size:11.5px;margin:8px 0 0;gap:4px}
+  .dirx .rl.intake .rl-ex{-webkit-line-clamp:1;font-size:12px}
+  .dirx .rl.intake .rl-same{font-size:11.5px}
+  .dirx .adm .frow{gap:6px}
+  .dirx .adm .frow input{max-width:none!important;flex:1 1 140px;min-width:0;font-size:13px;padding:7px 10px}
+  .dirx .adm .wnote{font-size:12px}
+}
 @media (max-width:380px){.dirx .vtab{font-size:11.5px;padding:6px 4px}.dirx .vtab .vn{display:none}}

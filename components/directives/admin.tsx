@@ -8,7 +8,7 @@ import { Empty, useDir } from "./ctx";
 export function Admin({ intake, lastCollect }: { intake: Intake[]; lastCollect: string | null }) {
   const { isAdmin } = useDir();
   return (
-    <>
+    <div className="adm">
       <AutoPlan lastCollect={lastCollect} />
       <IntakeList list={intake} />
       <Decide />
@@ -17,7 +17,7 @@ export function Admin({ intake, lastCollect }: { intake: Intake[]; lastCollect: 
       {isAdmin && <LeadsAdmin />}
       {isAdmin && <RulesAdmin />}
       {isAdmin && <TokenAdmin />}
-    </>
+    </div>
   );
 }
 
