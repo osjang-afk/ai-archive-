@@ -9,6 +9,7 @@ export function WeeklyReport({ rows, team }: { rows: Row[]; team: string }) {
   const { today, rules, directives, byDir, notify } = useDir();
   // 월요일 아침 보고서는 지난주를 봅니다
   const [wk, setWk] = useState(() => addDays(monday(today), -7));
+  const [allNew, setAllNew] = useState(false);
   const end = addDays(wk, 6);
   const asOf = end < today ? end : today;
   const isNow = wk === monday(today);
@@ -77,11 +78,11 @@ export function WeeklyReport({ rows, team }: { rows: Row[]; team: string }) {
       <div className="rbar noprint">
         <div className="seg" role="group" aria-label="주 고르기">
           <button onClick={() => setWk(addDays(wk, -7))}>‹ 앞 주</button>
-          <button className={isLast ? "on" : ""} onClick={() => setWk(addDays(monday(today), -7))}>지난주 · 월요일 보고서</button>
-          <button className={isNow ? "on" : ""} onClick={() => setWk(monday(today))}>이번 주 (진행 중)</button>
+          <button className={isLast ? "on" : ""} onClick={() => setWk(addDays(monday(today), -7))}>지난주<span className="m-off"> · 월요일 보고서</span></button>
+          <button className={isNow ? "on" : ""} onClick={() => setWk(monday(today))}>이번 주<span className="m-off"> (진행 중)</span></button>
           <button disabled={isNow} onClick={() => setWk(addDays(wk, 7))}>다음 주 ›</button>
         </div>
-        <span className="muted sm">상태는 지금 기준, 지연 일수는 {mdLabel(asOf)} 기준입니다.</span>
+        <span className="muted sm rb-note">상태는 지금 기준, 지연 일수는 {mdLabel(asOf)} 기준입니다.</span>
         <span className="gap" />
         <button className="btn ghost sm" onClick={copy}>글로 복사</button>
         <button className="btn sm" onClick={() => window.print()}>인쇄 · PDF</button>
@@ -90,7 +91,7 @@ export function WeeklyReport({ rows, team }: { rows: Row[]; team: string }) {
       <section className="panel report">
         <div className="rh">
           <h2>지시 이행 본부장 보고서</h2>
-          {isLast && <span className="chip">매주 월요일 아침 {rules.report_hour}시에 저절로 만들어져요</span>}
+          {isLast && <span className="chip rh-chip">매주 월요일 아침 {rules.report_hour}시에 저절로 만들어져요</span>}
           <span className="muted">{scope} · {mdLabel(wk)} ~ {mdLabel(end)}{isNow ? ` (${mdLabel(today)} 현재)` : ""}</span>
         </div>
         <div className="tiles">
@@ -136,7 +137,8 @@ export function WeeklyReport({ rows, team }: { rows: Row[]; team: string }) {
         {r.newDirs.length > 0 && (
           <>
             <h3>{wkName} 새 지시</h3>
-            <ul className="rnew">{r.newDirs.map((d) => <li key={d.id}><span className={"kdot " + d.kind} />{d.title} <small className="muted">{mdLabel(d.issued_on)}{d.issued_by ? ` · ${d.issued_by}` : ""}</small></li>)}</ul>
+            <ul className={"rnew" + (allNew ? "" : " m-cut")}>{r.newDirs.map((d) => <li key={d.id}><span className={"kdot " + d.kind} />{d.title} <small className="muted">{mdLabel(d.issued_on)}{d.issued_by ? ` · ${d.issued_by}` : ""}</small></li>)}</ul>
+            {r.newDirs.length > 5 && <button className="dg-more noprint" onClick={() => setAllNew(!allNew)}>{allNew ? "접기" : `${r.newDirs.length - 5}건 더 보기`}</button>}
           </>
         )}
       </section>
