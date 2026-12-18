@@ -341,21 +341,21 @@ function NameModal({ me, teamList, rows, onClose, onSave }: {
   return (
     <>
       <div className="mdl-scrim" onClick={onClose} />
-      <form className="mdl" role="dialog" aria-modal="true" aria-labelledby="nm-t"
+      <form className="mdl nm" role="dialog" aria-modal="true" aria-labelledby="nm-t"
         onSubmit={(e) => { e.preventDefault(); if (name.trim()) onSave({ name: name.trim().slice(0, 40), team }); }}>
         <div className="mdl-h">
-          <div><h2 id="nm-t">내 이름 정하기</h2><div className="mdl-sub">로그인 대신 이 브라우저에 기억합니다. 담당자 이름과 똑같이 적어야 「내 할 일」에 모입니다.</div></div>
+          <div><h2 id="nm-t">내 이름 정하기</h2><div className="mdl-sub"><span className="m-off">로그인 대신 이 브라우저에 기억합니다. </span>담당자 이름과 똑같이 적어야 「내 할 일」에 모입니다.</div></div>
           <button type="button" className="dw-x" onClick={onClose} aria-label="닫기">✕</button>
         </div>
-        <div className="mdl-b">
+        <div className="mdl-b nm-b">
           <label className="fld"><span>이름 *</span>
             <input type="text" list="nm-known" value={name} maxLength={40} autoFocus placeholder="예: 홍길동"
               onChange={(e) => { const v = e.target.value; setName(v); const t = known.get(v.trim()); if (t && !team) setTeam(t); }} />
             <datalist id="nm-known">{[...known.keys()].map((n) => <option key={n} value={n} />)}</datalist>
           </label>
-          <label className="fld"><span>부서</span>
+          <label className="fld"><span>부서 <small className="m-off">같은 이름이 여러 부서에 있을 때 구분</small></span>
             <select value={team} onChange={(e) => setTeam(e.target.value)}>
-              <option value="">부서 선택 (같은 이름이 여러 부서에 있을 때 구분)</option>
+              <option value="">부서 선택</option>
               {teamList.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
           </label>

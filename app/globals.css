@@ -1155,4 +1155,10 @@ i.s-unassigned,.s-unassigned i{background:transparent;box-shadow:inset 0 0 0 1.5
   .dirx .mdl-f{padding:8px 12px}
   .dirx .mdl-f .btn{padding:8px 18px;font-size:13px}
 }
+/* 휴대폰: 이름 정하기 창 줄이기 (위쪽에 붙여 자판에 가리지 않게) */
+@media (max-width:600px){
+  .dirx .mdl.nm{top:10px;transform:translateX(-50%)}
+  .dirx .nm-b{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:6px}
+  .dirx .nm-b select{min-width:0}
+}
 @media (max-width:380px){.dirx .vtab{font-size:11.5px;padding:6px 4px}.dirx .vtab .vn{display:none}}
