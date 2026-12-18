@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>목표관리 회의 룰렛</title>
-<meta name="claude:search" content="부서별 목표관리 회의 순서를 룰렛으로 뽑아 월요일부터 금요일까지 오전 한 칸, 오후 두 칸에 배정하는 주간 일정판. 회의를 마친 부서는 완료로 표시하면 다음 주 추첨에서 빠지고, 필요 없는 부서는 삭제할 수 있으며, 마감한 주의 기록이 아래에 쌓인다. 밝은 하늘색 머리띠 아래 빨강·파랑·먹색 돌림판과 요일별 칸 표로 되어 있다. 회의 순번 추첨기, 돌림판, 주간 회의 배정표.">
+<meta name="claude:search" content="부서별 목표관리 회의 순서를 룰렛으로 뽑아 월요일부터 금요일까지 오전 한 칸, 오후 두 칸에 배정하는 주간 일정판. 회의를 마친 부서는 완료로 표시하면 다음 주 추첨에서 빠지고, 필요 없는 부서는 삭제할 수 있으며, 마감한 주의 기록이 아래에 쌓인다. 밝은 하늘색 머리띠 아래 빨강·파랑·먹색 돌림판과 요일별 칸 표로 되어 있다. 룰렛·주간 일정표·부서 관리·지난 기록 탭으로 나뉜다. 회의 순번 추첨기, 돌림판, 주간 회의 배정표.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,700&family=Noto+Sans+KR:wght@400;600;700&family=Noto+Serif+KR:wght@700&display=swap" rel="stylesheet">
@@ -25,7 +25,7 @@ h2{font:700 clamp(24px,3vw,32px)/1.1 var(--fh);margin:0 0 6px}
 .stage{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:clamp(22px,4vw,52px);align-items:start}
 @media(max-width:940px){.stage{grid-template-columns:minmax(0,1fr)}.left{max-width:440px;width:100%;margin-inline:auto}}
 .wb{position:relative;width:100%;aspect-ratio:1;margin-top:10px}
-.wh{position:absolute;inset:0;transition:transform 3.6s cubic-bezier(.12,.68,.1,1)}
+.wh{position:absolute;inset:0;pointer-events:none;clip-path:circle(50%);transition:transform 3.6s cubic-bezier(.12,.68,.1,1)}
 .wh svg{display:block;width:100%;height:100%;filter:drop-shadow(0 6px 14px rgb(0 0 0 / .18))}
 .wt{fill:#fff;font-family:var(--fb);font-weight:600}
 .we{fill:var(--mut);font:600 11px var(--fb)}
@@ -52,7 +52,7 @@ button,input,select{font:inherit}
 .slot{border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:104px;display:flex;flex-direction:column;gap:2px;margin-bottom:8px;background:var(--card)}
 .slot.pm{margin-top:18px}
 .slot small{font-size:13px;color:var(--mut)}
-.slot b{font-size:16px;line-height:1.3;word-break:keep-all}
+.slot b{font-size:16px;line-height:1.3;word-break:keep-all;overflow-wrap:anywhere}
 .slot b.mut{color:var(--mut);font-weight:400}
 .slot.next{border:2px solid var(--red)}
 .slot.next b.mut{color:var(--red);font-weight:600}
@@ -74,7 +74,28 @@ button,input,select{font:inherit}
 .slot.ok .mini{border-color:#ffffff66}
 @container (max-width:640px){.grid{grid-template-columns:minmax(0,1fr);gap:18px}.day{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.day h3{grid-column:1/-1;margin:0}.slot,.slot.pm{margin:0;min-height:0}}
 .foot{margin-top:16px}
-#cp{white-space:pre-wrap;background:var(--soft);padding:12px;border-radius:8px;font-size:14px}
+.tabs{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line);display:flex;gap:2px;overflow-x:auto;padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.tabs a{flex:none;min-height:50px;display:inline-flex;align-items:center;padding:0 16px;color:var(--mut);text-decoration:none;font-weight:600;font-size:16px;border-bottom:3px solid transparent}
+.tabs a[aria-current=page]{color:var(--blue);border-bottom-color:var(--red)}
+[data-view][hidden]{display:none}
+.lk{display:inline-flex;align-items:center;text-decoration:none}
+.stx{font-size:14px;color:var(--mut);min-height:1.4em}
+.cpx{white-space:pre-wrap;background:var(--soft);padding:12px;border-radius:8px;font-size:14px}
+.calw{container-type:inline-size}
+.cal{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.cd h3{margin:0 0 10px;font:700 22px/1.2 var(--fh)}
+.cd h3 span{font:400 14px var(--fb);color:var(--mut);margin-left:6px}
+.cd.today h3,.cd.today h3 span{color:var(--red)}
+.ce{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;min-height:104px;display:flex;flex-direction:column;gap:2px;background:var(--card)}
+.ce small{font-size:15px;color:var(--mut);font-weight:600}
+.ce b{font-size:19px;line-height:1.3;word-break:keep-all;overflow-wrap:anywhere}
+.ce i{font-style:normal;font-size:14px;margin-top:auto}
+.ce.ok{background:var(--blue);border-color:var(--blue);color:#fff}
+.ce.ok small{color:#dce9f7}
+.ce.em b{color:var(--mut);font-weight:400}
+.ce.off{background:repeating-linear-gradient(-45deg,var(--soft) 0 8px,transparent 8px 16px)}
+.ce.off b{color:var(--mut)}
+@container (max-width:700px){.cal{grid-template-columns:minmax(0,1fr);gap:18px}.cd{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.cd h3{grid-column:1/-1;margin:0}.ce{margin:0;min-height:0;padding:10px}.ce b{font-size:16px}.ce small{font-size:13px}}
 .soft{background:var(--soft)}
 .cols{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:clamp(22px,4vw,48px)}
 @media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
@@ -101,7 +122,7 @@ summary{cursor:pointer;font-weight:600;min-height:32px}
 </style>
 </head>
 <body>
-<template id="shell"><header class="band top"><div class="wrap"><h1>목표관리 회의 룰렛</h1><p id="range"></p><p id="cnt"></p></div></header><main><section class="band"><div class="wrap stage"><div class="left"><div class="wb"><svg class="ptr" viewBox="0 0 36 44" aria-hidden="true"><path d="M18 42 3 6a16 16 0 0 1 30 0Z" fill="#10131a" stroke="#fff" stroke-width="3"/></svg><div class="wh" id="wh"><svg id="wsvg" viewBox="-100 -100 200 200" role="img" aria-label="추첨 대기 부서 돌림판"></svg></div><button class="hub" id="hub" data-a="spin">돌리기</button></div><p class="win" id="win" aria-live="polite"></p><p id="nx"></p><div class="row"><button class="btn pri" data-a="all" id="allb">남은 부서 한 번에 배정</button><button class="btn" data-a="redo" id="redo">완료 안 한 배정 비우기</button><a class="btn" href="#depts" style="display:inline-flex;align-items:center;text-decoration:none">부서 빼기·추가</a></div><p id="st" role="status"></p></div><div class="sched"><div class="shd"><div><h2>이번 주 배정표</h2><span class="lead" id="rng2"></span></div><div class="row"><button class="btn" data-a="copy">일정 복사</button><button class="btn red" data-a="next" id="nextb">이번 주 마감 → 다음 주</button></div></div><div class="grid" id="grid"></div><pre id="cp" hidden></pre><p class="note">회의를 마친 부서는 칸의 ‘완료’에 체크하세요. 완료한 부서는 다음 주 룰렛에서 빠지고, 체크하지 않은 부서는 다음 주에 다시 추첨됩니다. 쓰지 않는 칸은 ‘휴무로’ 막아 두면 건너뜁니다.</p></div></div></section><section class="band soft" id="depts"><div class="wrap cols"><div><h2>부서 빼기·추가</h2><p class="lead" id="dsum"></p><ul class="dl" id="dl"></ul><div class="gone" id="gone"></div><form class="add" id="af"><input type="text" id="nd" placeholder="새 부서 이름" aria-label="새 부서 이름" maxlength="20"><select id="nl" aria-label="라인"><option>CRO</option><option>COO</option><option>대표 직속</option><option>기타</option></select><button class="btn pri" type="submit">부서 추가</button></form><div class="row foot"><button class="btn" data-a="reset" id="resetb">모든 부서 다시 대상으로</button></div></div><div class="set"><h2>회의 시간</h2><p class="lead">배정표와 복사 글에 함께 표시됩니다.</p><div class="tg"><div><label for="t0">오전</label><input type="time" id="t0"></div><div><label for="t1">오후 ①</label><input type="time" id="t1"></div><div><label for="t2">오후 ②</label><input type="time" id="t2"></div></div><label for="ws">이번 주 월요일</label><input type="date" id="ws"></div></div></section><section class="band"><div class="wrap"><h2>지난 주 기록</h2><div id="hist"></div><p class="note">부서 목록은 조직 마스터(2026-12-09) 운영 부서 18곳으로 시작했습니다. 위에서 더하거나 뺄 수 있어요.</p></div></section></main></template>
+<template id="shell"><header class="band top"><div class="wrap"><h1>목표관리 회의 룰렛</h1><p id="range"></p><p id="cnt"></p></div></header><nav class="tabs" aria-label="화면"><a href="#draw" data-v="draw">룰렛 뽑기</a><a href="#calendar" data-v="calendar">주간 일정표</a><a href="#depts" data-v="depts">부서 관리</a><a href="#history" data-v="history">지난 기록</a></nav><main><section class="band" data-view="draw"><div class="wrap stage"><div class="left"><div class="wb"><svg class="ptr" viewBox="0 0 36 44" aria-hidden="true"><path d="M18 42 3 6a16 16 0 0 1 30 0Z" fill="#10131a" stroke="#fff" stroke-width="3"/></svg><div class="wh" id="wh"><svg id="wsvg" viewBox="-100 -100 200 200" role="img" aria-label="추첨 대기 부서 돌림판"></svg></div><button class="hub" id="hub" data-a="spin">돌리기</button></div><p class="win" id="win" aria-live="polite"></p><p id="nx"></p><div class="row"><button class="btn pri" data-a="all" id="allb">남은 부서 한 번에 배정</button><button class="btn" data-a="redo" id="redo">완료 안 한 배정 비우기</button><a class="btn" href="#depts" style="display:inline-flex;align-items:center;text-decoration:none">부서 빼기·추가</a></div><p id="st" class="stx" role="status"></p></div><div class="sched"><div class="shd"><div><h2>이번 주 배정표</h2><span class="lead" id="rng2"></span></div><div class="row"><a class="btn lk" href="https://claude.ai/artifact/JMw95hxvZ3GbqNRYfoo4pa#calendar" target="_blank" rel="noopener">일정표 새 창으로</a><button class="btn red" data-a="next" id="nextb">이번 주 마감 → 다음 주</button></div></div><div class="grid" id="grid"></div><pre class="cpx" hidden></pre><p class="note">회의를 마친 부서는 칸의 ‘완료’에 체크하세요. 완료한 부서는 다음 주 룰렛에서 빠지고, 체크하지 않은 부서는 다음 주에 다시 추첨됩니다. 쓰지 않는 칸은 ‘휴무로’ 막아 두면 건너뜁니다.</p></div></div></section><section class="band" data-view="calendar" hidden><div class="wrap calw"><div class="shd"><div><h2>주간 일정표</h2><span class="lead" id="crange"></span></div><div class="row"><button class="btn" data-a="cprev" id="cprev">◀ 이전 주</button><button class="btn" data-a="cnow" id="cnow">이번 주</button><button class="btn" data-a="cnext" id="cnext">다음 ▶</button></div></div><div class="cal" id="cal"></div><div class="row foot"><button class="btn pri" data-a="copy">일정 복사</button><a class="btn lk" href="https://claude.ai/artifact/JMw95hxvZ3GbqNRYfoo4pa#calendar" target="_blank" rel="noopener">새 창에서 열기</a><button class="btn" data-a="link">이 탭 링크 복사</button></div><p class="stx" role="status"></p><pre class="cpx" hidden></pre><p class="note">이 탭은 보기용입니다. 뽑기와 완료 체크는 ‘룰렛 뽑기’ 탭에서 하세요. 링크 끝의 #calendar 덕분에 공유받은 사람도 이 탭으로 바로 열립니다.</p></div></section><section class="band soft" data-view="depts" hidden><div class="wrap cols"><div><h2>부서 빼기·추가</h2><p class="lead" id="dsum"></p><ul class="dl" id="dl"></ul><div class="gone" id="gone"></div><form class="add" id="af"><input type="text" id="nd" placeholder="새 부서 이름" aria-label="새 부서 이름" maxlength="20"><select id="nl" aria-label="라인"><option>CRO</option><option>COO</option><option>대표 직속</option><option>기타</option></select><button class="btn pri" type="submit">부서 추가</button></form><div class="row foot"><button class="btn" data-a="reset" id="resetb">모든 부서 다시 대상으로</button></div></div><div class="set"><h2>회의 시간</h2><p class="lead">배정표와 복사 글에 함께 표시됩니다.</p><div class="tg"><div><label for="t0">오전</label><input type="time" id="t0"></div><div><label for="t1">오후 ①</label><input type="time" id="t1"></div><div><label for="t2">오후 ②</label><input type="time" id="t2"></div></div><label for="ws">이번 주 월요일</label><input type="date" id="ws"></div></div></section><section class="band" data-view="history" hidden><div class="wrap"><h2>지난 주 기록</h2><div id="hist"></div><p class="note">부서 목록은 조직 마스터(2026-12-09) 운영 부서 18곳으로 시작했습니다. 위에서 더하거나 뺄 수 있어요.</p></div></section></main></template>
 <script type="application/json" id="state">{"v":1,"times":["11:30","14:00","15:00"],"week":null,"history":[],"depts":[{"id":"d01","name":"브랜드마케팅부","line":"CRO","done":false,"doneOn":null},{"id":"d02","name":"인테리어부","line":"CRO","done":false,"doneOn":null},{"id":"d03","name":"영업부","line":"CRO","done":false,"doneOn":null},{"id":"d04","name":"PC가맹부","line":"CRO","done":false,"doneOn":null},{"id":"d05","name":"벌툰가맹부","line":"CRO","done":false,"doneOn":null},{"id":"d06","name":"디자인부","line":"CRO","done":false,"doneOn":null},{"id":"d07","name":"R&D사업부","line":"CRO","done":false,"doneOn":null},{"id":"d08","name":"게임팀","line":"COO","done":false,"doneOn":null},{"id":"d09","name":"IT사업부","line":"COO","done":false,"doneOn":null},{"id":"d10","name":"전략기획실","line":"COO","done":false,"doneOn":null},{"id":"d11","name":"재경부","line":"COO","done":false,"doneOn":null},{"id":"d12","name":"인사총무부","line":"COO","done":false,"doneOn":null},{"id":"d13","name":"구매부","line":"COO","done":false,"doneOn":null},{"id":"d14","name":"법무부","line":"COO","done":false,"doneOn":null},{"id":"d15","name":"감사","line":"COO","done":false,"doneOn":null},{"id":"d16","name":"직영사업부","line":"대표 직속","done":false,"doneOn":null},{"id":"d17","name":"생전포차","line":"대표 직속","done":false,"doneOn":null},{"id":"d18","name":"신사업부","line":"대표 직속","done":false,"doneOn":null}]}</script>
 <script id="app">
 {
@@ -109,7 +130,7 @@ summary{cursor:pointer;font-weight:600;min-height:32px}
 const HEAD=`<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>목표관리 회의 룰렛</title>
-<meta name="claude:search" content="부서별 목표관리 회의 순서를 룰렛으로 뽑아 월요일부터 금요일까지 오전 한 칸, 오후 두 칸에 배정하는 주간 일정판. 회의를 마친 부서는 완료로 표시하면 다음 주 추첨에서 빠지고, 필요 없는 부서는 삭제할 수 있으며, 마감한 주의 기록이 아래에 쌓인다. 밝은 하늘색 머리띠 아래 빨강·파랑·먹색 돌림판과 요일별 칸 표로 되어 있다. 회의 순번 추첨기, 돌림판, 주간 회의 배정표.">
+<meta name="claude:search" content="부서별 목표관리 회의 순서를 룰렛으로 뽑아 월요일부터 금요일까지 오전 한 칸, 오후 두 칸에 배정하는 주간 일정판. 회의를 마친 부서는 완료로 표시하면 다음 주 추첨에서 빠지고, 필요 없는 부서는 삭제할 수 있으며, 마감한 주의 기록이 아래에 쌓인다. 밝은 하늘색 머리띠 아래 빨강·파랑·먹색 돌림판과 요일별 칸 표로 되어 있다. 룰렛·주간 일정표·부서 관리·지난 기록 탭으로 나뉜다. 회의 순번 추첨기, 돌림판, 주간 회의 배정표.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,700&family=Noto+Sans+KR:wght@400;600;700&family=Noto+Serif+KR:wght@700&display=swap" rel="stylesheet">`;
@@ -144,7 +165,9 @@ const pt=(r,a)=>{const t=a*Math.PI/180;return[(r*Math.sin(t)).toFixed(2),(-r*Mat
 
 let rot=0,spinning=false,flashI=-1,ro=false,dirty=false,saveT=null;
 const wh=$('#wh');
-const setStatus=t=>{$('#st').textContent=t};
+const setStatus=t=>{document.querySelectorAll('.stx').forEach(e=>e.textContent=t)};
+const LINK='https://claude.ai/artifact/JMw95hxvZ3GbqNRYfoo4pa#calendar';
+const VIEWS=['draw','calendar','depts','history'];let calW=0;
 
 function drawWheel(p){
   const n=p.length,R=96;let g='';
@@ -185,6 +208,7 @@ function render(){
   const rm=S.removed||[];$('#gone').innerHTML=rm.length?`삭제한 부서 (눌러서 되살리기)<br>${rm.map(d=>`<button class="mini" data-a="back" data-id="${esc(d.id)}">${esc(d.name)} 되살리기</button>`).join('')}`:'';
   $('#hist').innerHTML=S.history.length?S.history.map((h,hi)=>{const n=h.slots.filter(x=>x.n).length,k=h.slots.filter(x=>x.ok).length,hk=h.k||4,hp=hk===4?PER4:PER;
     return `<details${hi?'':' open'}><summary>${md(h.start)} ~ ${md(add(h.start,4))} · 회의 ${n}곳 · 완료 ${k}곳</summary><ol class="hl">${h.slots.map((x,i)=>x.n?`<li${x.ok?' class="ok"':''}><span>${DAYS[Math.floor(i/hk)]} ${hp[i%hk]}</span>${esc(x.n)}${x.ok?' · 완료':' · 미완료'}</li>`:'').join('')}</ol></details>`}).join(''):'<p class="lead">아직 마감한 주가 없어요. 이번 주를 마감하면 여기에 쌓입니다.</p>';
+  drawCal();
   $('#ws').value=s;S.times.forEach((t,i)=>{const e=$('#t'+i);if(e&&document.activeElement!==e)e.value=t||''});
 }
 
@@ -227,9 +251,28 @@ function fillAll(){
 const armed={};
 function sure(b,key,label){if(armed[key]){delete armed[key];return true}armed[key]=1;const old=b.textContent;b.textContent=label;setTimeout(()=>{delete armed[key];if(b.isConnected&&b.textContent===label)b.textContent=old},3000);return false}
 
-function copyText(){
-  const s=S.week.start;let t=`목표관리 회의 일정 (${md(s)} 월 ~ ${md(add(s,4))} 금)\n`;
-  DAYS.forEach((dn,di)=>{const rows=PER.map((_,pi)=>{const sl=S.week.slots[di*K+pi],d=sl.d&&byId(sl.d),nm=sl.off?'휴무':d?d.name:'';return nm?`  ${PER[pi]}${S.times[pi]?' '+S.times[pi]:''}  ${nm}${sl.ok?' (완료)':''}`:''}).filter(Boolean);
+function weekView(n){
+  if(!n||!S.history[n-1])return{start:S.week.start,k:K,per:PER,times:S.times,cells:S.week.slots.map(x=>({n:x.d?(byId(x.d)||{}).name||null:null,ok:x.ok,off:x.off}))};
+  const h=S.history[n-1],k=h.k||4;return{start:h.start,k,per:k===4?PER4:PER,times:h.t||(k===K?S.times:[]),cells:h.slots};
+}
+function drawCal(){
+  if(calW>S.history.length)calW=0;
+  const v=weekView(calW),today=fd(new Date()),n=v.cells.filter(c=>c.n).length,k=v.cells.filter(c=>c.ok).length;
+  $('#crange').textContent=`${md(v.start)} (월) ~ ${md(add(v.start,4))} (금) · ${calW?calW+'주 전 기록':'이번 주'} · 회의 ${n}곳 · 완료 ${k}곳`;
+  $('#cal').innerHTML=DAYS.map((dn,di)=>{const ds=add(v.start,di);return `<section class="cd${ds===today?' today':''}"><h3>${dn}요일<span>${md(ds)}${ds===today?' · 오늘':''}</span></h3>${v.per.map((p,pi)=>{const c=v.cells[di*v.k+pi]||{},tm=v.times[pi]?' · '+esc(v.times[pi]):'';
+    return `<div class="ce${c.ok?' ok':''}${c.off?' off':''}${!c.n&&!c.off?' em':''}"><small>${p}${tm}</small><b>${c.off?'휴무':c.n?esc(c.n):'—'}</b>${c.ok?'<i>완료</i>':''}</div>`}).join('')}</section>`}).join('');
+  $('#cprev').disabled=calW>=S.history.length;$('#cnext').disabled=!calW;$('#cnow').disabled=!calW;
+}
+function route(ev){
+  let v=location.hash.slice(1);if(!VIEWS.includes(v))v='draw';
+  document.querySelectorAll('[data-view]').forEach(e=>{e.hidden=e.dataset.view!==v});
+  document.querySelectorAll('.tabs a').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  const tb=document.querySelector('.tabs');if(ev&&tb.getBoundingClientRect().top<=0)window.scrollTo(0,tb.offsetTop);
+}
+addEventListener('hashchange',route);
+function copyText(n){
+  const v=weekView(n),s=v.start;let t=`목표관리 회의 일정 (${md(s)} 월 ~ ${md(add(s,4))} 금)\n`;
+  DAYS.forEach((dn,di)=>{const rows=v.per.map((p,pi)=>{const c=v.cells[di*v.k+pi]||{},nm=c.off?'휴무':c.n||'';return nm?`  ${p}${v.times[pi]?' '+v.times[pi]:''}  ${nm}${c.ok?' (완료)':''}`:''}).filter(Boolean);
     if(rows.length)t+=`\n[${dn} ${md(add(s,di))}]\n${rows.join('\n')}\n`});
   return t;
 }
@@ -237,8 +280,12 @@ function copyText(){
 document.addEventListener('click',e=>{
   const b=e.target.closest('button[data-a]');if(!b)return;
   const a=b.dataset.a,i=+b.dataset.i,id=b.dataset.id;
-  if(a==='copy'){const t=copyText(),cp=$('#cp');
-    Promise.resolve().then(()=>navigator.clipboard.writeText(t)).then(()=>{cp.hidden=true;setStatus('일정을 복사했어요')}).catch(()=>{cp.textContent=t;cp.hidden=false;setStatus('자동 복사가 막혀 있어요. 아래 글을 선택해 복사하세요.')});return}
+  const cpy=(t,ok)=>{const cps=document.querySelectorAll('.cpx');Promise.resolve().then(()=>navigator.clipboard.writeText(t)).then(()=>{cps.forEach(c=>c.hidden=true);setStatus(ok)}).catch(()=>{cps.forEach(c=>{c.textContent=t;c.hidden=false});setStatus('자동 복사가 막혀 있어요. 아래 글을 선택해 복사하세요.')})};
+  if(a==='copy'){cpy(copyText(location.hash==='#calendar'?calW:0),'일정을 복사했어요');return}
+  if(a==='link'){cpy(LINK,'이 탭 링크를 복사했어요');return}
+  if(a==='cprev'){calW++;drawCal();return}
+  if(a==='cnext'){calW=Math.max(0,calW-1);drawCal();return}
+  if(a==='cnow'){calW=0;drawCal();return}
   if(ro){setStatus('보기 전용이라 바꿀 수 없어요.');return}
   if(spinning)return;
   const sl=S.week.slots[i];
@@ -249,7 +296,7 @@ document.addEventListener('click',e=>{
   else if(a==='clr'){const d=byId(sl.d);if(sl.ok&&d){d.done=false;d.doneOn=null}sl.d=null;sl.ok=false;flashI=-1;save()}
   else if(a==='redo'){if(!sure(b,'redo','한 번 더 누르면 비웁니다'))return;S.week.slots.forEach(x=>{if(x.d&&!x.ok)x.d=null});flashI=-1;$('#win').textContent='완료 안 한 배정을 비웠어요';save()}
   else if(a==='next'){if(!sure(b,'next','한 번 더 누르면 마감합니다'))return;
-    S.history.unshift({start:S.week.start,k:K,slots:S.week.slots.map(x=>({n:x.d?(byId(x.d)||{}).name||null:null,ok:x.ok,off:x.off}))});
+    S.history.unshift({start:S.week.start,k:K,t:S.times.slice(),slots:S.week.slots.map(x=>({n:x.d?(byId(x.d)||{}).name||null:null,ok:x.ok,off:x.off}))});
     S.week={start:add(S.week.start,7),slots:fresh()};flashI=-1;$('#win').textContent=`새 주 시작 · 추첨 대기 ${pool().length}곳`;save()}
   else if(a==='tg'){const d=byId(id);if(!d)return;d.done=!d.done;d.doneOn=d.done?S.week.start:null;S.week.slots.forEach(x=>{if(x.d===id)x.ok=d.done});save()}
   else if(a==='del'){const d=byId(id);if(!d)return;if(!sure(b,'del'+id,'정말 삭제?')){b.classList.add('arm');setTimeout(()=>b.classList.remove('arm'),3000);return}(S.removed=S.removed||[]).unshift(d);S.depts=S.depts.filter(x=>x.id!==id);$('#win').textContent=`${d.name}을(를) 목록에서 뺐어요`;S.week.slots.forEach(x=>{if(x.d===id){x.d=null;x.ok=false}});save()}
@@ -274,7 +321,7 @@ $('#af').addEventListener('submit',e=>{
 const hot=window.claude&&window.claude.hot;
 if(hot){hot.snapshot&&hot.snapshot(()=>({draft:$('#nd').value,win:$('#win').textContent}));
   hot.ready&&hot.ready(d=>{if(d&&d.draft)$('#nd').value=d.draft;if(d&&d.win)$('#win').textContent=d.win})}
-render();
+render();route();
 }
 </script>
 </body>
