@@ -1202,4 +1202,18 @@ i.s-unassigned,.s-unassigned i{background:transparent;box-shadow:inset 0 0 0 1.5
   .dirx .dt-foot{margin-top:8px;justify-content:flex-end}
   .dirx .dt-foot .btn{padding:5px 12px;font-size:12px}
 }
+/* 휴대폰: 상단 헤더 줄이기 (아래 붙는 탭도 같이 올라감) */
+@media (max-width:600px){
+  .dirx{--gnbh:44px}
+  .dirx .gnb{padding:0 8px}
+  .dirx .home{padding:4px 6px}
+  .dirx .dx-logo{width:24px!important;height:24px!important}
+  .dirx .gright{gap:6px;padding-left:6px}
+  .dirx .gbtn{padding:4px 8px}
+  .dirx .whoBtn{font-size:12px}
+  .dirx .me{font-size:11px;padding:2px 8px}
+  .dirx .modeSw{padding:2px}
+  .dirx .modeSw button{padding:4px 8px}
+  .dirx .modeSw svg{width:13px;height:13px}
+}
 @media (max-width:380px){.dirx .vtab{font-size:11.5px;padding:6px 4px}.dirx .vtab .vn{display:none}}
