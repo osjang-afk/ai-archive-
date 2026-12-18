@@ -1132,4 +1132,27 @@ i.s-unassigned,.s-unassigned i{background:transparent;box-shadow:inset 0 0 0 1.5
   .dirx .sp-edit{padding-top:6px}
   .dirx .sp-edit .btn{font-size:12px}
 }
+/* 휴대폰: 지시 등록 창 줄이기 */
+@media (max-width:600px){
+  .dirx .mdl{width:calc(100vw - 16px);max-height:calc(100dvh - 16px);border-radius:16px}
+  .dirx .mdl-h{padding:10px 12px}
+  .dirx .mdl-h h2{font-size:16px}
+  .dirx .mdl-sub{font-size:11px;margin-top:1px}
+  .dirx .mdl-b{padding:10px 12px;gap:8px}
+  .dirx .mdl .seg button{padding:5px 12px;font-size:12px}
+  .dirx .mdl .fld{gap:3px;font-size:11.5px}
+  .dirx .mdl input,.dirx .mdl select{padding:7px 10px}
+  .dirx .mdl textarea{padding:7px 10px;min-height:0;height:64px}
+  .dirx .mdl .fgrid{grid-template-columns:minmax(0,.9fr) minmax(0,.9fr) minmax(0,1.25fr);gap:5px}
+  .dirx .mdl .fgrid input,.dirx .mdl .fgrid select{padding:7px 6px;min-width:0}
+  .dirx .arows{gap:6px}
+  .dirx .arow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:5px;padding:7px;border-radius:10px}
+  .dirx .arow>select,.dirx .arow>input{min-width:0}
+  .dirx .arow .kdel{grid-row:1;grid-column:3;min-height:0;padding:4px 6px;font-size:12px}
+  .dirx .arow .aquick{grid-column:2/4;gap:8px;font-size:12.5px}
+  .dirx .arow .acrit{grid-column:1/-1}
+  .dirx .arows>.btn{padding:6px;font-size:12px}
+  .dirx .mdl-f{padding:8px 12px}
+  .dirx .mdl-f .btn{padding:8px 18px;font-size:13px}
+}
 @media (max-width:380px){.dirx .vtab{font-size:11.5px;padding:6px 4px}.dirx .vtab .vn{display:none}}
