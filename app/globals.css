@@ -1221,4 +1221,11 @@ i.s-unassigned,.s-unassigned i{background:transparent;box-shadow:inset 0 0 0 1.5
   .dirx .hero-act{gap:4px}
   .dirx .hero-act .btn{min-height:0;padding:5px 9px;font-size:11.5px;line-height:1.3}
 }
+/* 휴대폰: 부서 탭 줄이기 */
+@media (max-width:600px){
+  .dirx .dtabs{gap:4px}
+  .dirx .dtab{padding:3px 9px;font-size:11.5px;gap:4px;line-height:1.5}
+  .dirx .dtab .dn.late{width:6px;height:6px}
+  .dirx .dsel{margin:1px 4px 8px;font-size:12px}
+}
 @media (max-width:380px){.dirx .vtab{font-size:11.5px;padding:6px 4px}.dirx .vtab .vn{display:none}}
