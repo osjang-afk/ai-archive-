@@ -239,6 +239,7 @@ export function DirCards({ list, team, fold }: { list: Directive[]; team?: strin
 
 function DirCard({ d, team, open, extra, onToggle }: { d: Directive; team?: string; open: boolean; extra?: boolean; onToggle: () => void }) {
   const { byDir, canEdit, openForm, teamList } = useDir();
+  const [allTeams, setAllTeams] = useState(false);
   const all = byDir.get(d.id) ?? NONE;
   const done = all.filter((r) => r.status === "done").length;
   const cnt = (s: string) => all.filter((r) => r.sig.s === s).length;
@@ -310,7 +311,7 @@ function DirCard({ d, team, open, extra, onToggle }: { d: Directive; team?: stri
             </div>
           </div>
           {groups.length === 0 ? <Empty>아직 담당이 없습니다. 「지시 수정·담당 배정」에서 부서·담당자·기한을 넣어 주세요.</Empty> : (
-            <ul className="dt-teams">
+            <ul className={"dt-teams" + (allTeams ? "" : " m-cut")}>
               {groups.map((g) => {
                 const s = g.done === g.rows.length ? "done" : g.worst;
                 return (
@@ -327,8 +328,11 @@ function DirCard({ d, team, open, extra, onToggle }: { d: Directive; team?: stri
               })}
             </ul>
           )}
+          {groups.length > 5 && (
+            <button className="dg-more dt-more" onClick={() => setAllTeams(!allTeams)}>{allTeams ? "부서 접기" : `${groups.length - 5}개 부서 더 보기`}</button>
+          )}
           <div className="dt-foot">
-            <span className="muted sm">담당을 누르면 자세히 보고 보고·연장·독려를 할 수 있어요.</span>
+            <span className="muted sm dt-help">담당을 누르면 자세히 보고 보고·연장·독려를 할 수 있어요.</span>
             <button className="btn ghost sm" onClick={onToggle}>접기</button>
           </div>
         </div>

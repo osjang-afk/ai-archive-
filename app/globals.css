@@ -1161,4 +1161,45 @@ i.s-unassigned,.s-unassigned i{background:transparent;box-shadow:inset 0 0 0 1.5
   .dirx .nm-b{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:6px}
   .dirx .nm-b select{min-width:0}
 }
+/* 휴대폰: 지시 카드 트리 줄이기 (부서 5곳까지 + 더 보기) */
+@media (max-width:600px){
+  .dirx .dtree{padding:2px 10px 10px 12px}
+  .dirx .dt-root{margin-top:10px;padding:10px 12px;gap:8px;border-radius:14px}
+  .dirx .dt-ic{display:none}
+  .dirx .dt-rb{gap:3px}
+  .dirx .dt-rb>b{font-size:12.5px}
+  .dirx .dt-rb>small{font-size:11px}
+  .dirx .dt-rb .desc{margin:2px 0 0;font-size:13px;line-height:1.55;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+  .dirx .dt-rb .frow{font-size:12px;gap:4px 12px}
+  .dirx .dt-teams{margin-left:12px;padding-top:2px}
+  .dirx .dt-teams.m-cut>.dt-team:nth-child(n+6){display:none}
+  .dirx .dt-team{padding:8px 0 0 16px}
+  .dirx .dt-team::before{border-left-width:2px}
+  .dirx .dt-team::after{top:33px;width:14px;border-top-width:2px}
+  .dirx .dt-team:last-child::before{height:34px}
+  .dirx .dt-tn{min-height:0;padding:6px 10px;gap:8px;border-radius:12px}
+  .dirx .dt-tn i{width:10px;height:10px}
+  .dirx .dt-tn b{font-size:14px}
+  .dirx .dt-tn small{font-size:11px}
+  .dirx .dt-leaves{margin:6px 0 0 12px}
+  .dirx .dt-leaf{padding:0 0 6px 16px}
+  .dirx .dt-leaf::before{border-left-width:2px}
+  .dirx .dt-leaf::after{top:30px;width:14px;border-top-width:2px}
+  .dirx .dt-leaf:first-child::before{top:-6px}
+  .dirx .dt-leaf:last-child::before{height:30px}
+  .dirx .dt-leaf:only-child::before{height:36px;top:-6px}
+  .dirx .dt-ln{padding:7px 10px;gap:2px 8px;border-radius:12px}
+  .dirx .dt-ln:hover{transform:none}
+  .dirx .dt-ln.s-late{box-shadow:inset 4px 0 0 var(--bad),inset 0 0 0 1.5px var(--line2)}
+  .dirx .dt-ln.s-soon{box-shadow:inset 4px 0 0 var(--warn),inset 0 0 0 1.5px var(--line2)}
+  .dirx .dt-ln.s-reported{box-shadow:inset 4px 0 0 var(--accent),inset 0 0 0 1.5px var(--line2)}
+  .dirx .dt-who{font-size:13.5px}
+  .dirx .dt-cr{font-size:12.5px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .dirx .dt-meta{font-size:11px}
+  .dirx .dt-ln>.sig{font-size:10.5px;padding:2px 7px}
+  .dirx .dt-more{margin-top:8px}
+  .dirx .dt-help{display:none}
+  .dirx .dt-foot{margin-top:8px;justify-content:flex-end}
+  .dirx .dt-foot .btn{padding:5px 12px;font-size:12px}
+}
 @media (max-width:380px){.dirx .vtab{font-size:11.5px;padding:6px 4px}.dirx .vtab .vn{display:none}}
