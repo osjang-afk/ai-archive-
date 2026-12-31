@@ -1,0 +1,9 @@
+{
+  "name": "automation-video-kit",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@fontsource/bebas-neue": "^5.0.0",
+    "pretendard": "^1.3.9"
+  }
+}
