@@ -1,0 +1,71 @@
+@font-face{font-family:P;font-weight:500;src:url(node_modules/pretendard/dist/web/static/woff2/Pretendard-Medium.woff2)}
+@font-face{font-family:P;font-weight:700;src:url(node_modules/pretendard/dist/web/static/woff2/Pretendard-Bold.woff2)}
+@font-face{font-family:P;font-weight:900;src:url(node_modules/pretendard/dist/web/static/woff2/Pretendard-Black.woff2)}
+@font-face{font-family:B;src:url(node_modules/@fontsource/bebas-neue/files/bebas-neue-latin-400-normal.woff2)}
+/* 색은 여기 다섯 개만 바꾸면 전체가 바뀐다 */
+:root{--paper:#e8edf0;--ink:#11181d;--key:#ff5a1f;--deep:#0c4a4f;--white:#fff}
+*{box-sizing:border-box;margin:0}
+body{background:#000;overflow:hidden}
+#stage{position:relative;width:1920px;height:1080px;overflow:hidden;font-family:P,sans-serif;font-weight:500;word-break:keep-all;letter-spacing:-.02em}
+.scene{position:absolute;inset:0;padding:96px 120px 260px;background:var(--bg);color:var(--fg);--bg:var(--paper);--fg:var(--ink);--line:#11181d33;--card:var(--white);--cardfg:var(--ink)}
+.scene.deep{--bg:var(--deep);--fg:var(--white);--line:#ffffff40}
+.scene.key{--bg:var(--key);--fg:var(--ink);--line:#11181d55}
+.scene>.body{position:absolute;left:120px;right:120px;top:330px;bottom:270px}
+h1{font-weight:900;font-size:132px;line-height:1.16;letter-spacing:-.045em}
+h2{font-weight:900;font-size:80px;line-height:1.18;letter-spacing:-.04em;max-width:1370px;display:flex;gap:34px;align-items:flex-start}
+h2 .no{font:400 150px/.8 B;color:var(--key);letter-spacing:0;padding-top:12px}
+.deep h2 .no{color:#ffb08f}.key h2 .no{color:var(--white)}
+.t1{position:absolute;left:120px;top:250px;width:1500px}
+.note{font-size:42px;margin-top:48px;font-weight:700}
+.num{font-family:B;letter-spacing:0;line-height:.86}
+.card{background:var(--card);color:var(--cardfg);border-radius:14px}
+/* 흐름 */
+.flow{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:34px;padding-top:70px;position:relative}
+.flow .rail{position:absolute;left:0;right:calc((100% - (var(--n) - 1)*34px)/var(--n) - 48px);top:90px;height:8px;background:var(--line)}
+.flow .rail i{position:absolute;inset:0;background:var(--key);transform-origin:left}
+.flow .dot{width:48px;height:48px;border-radius:50%;background:var(--key);border:9px solid var(--bg);outline:6px solid var(--key);position:relative}
+.flow b{display:block;font-weight:900;font-size:68px;line-height:1.2;margin:52px 0 20px;letter-spacing:-.04em}
+.flow p{font-size:42px;line-height:1.42}
+/* 숫자 */
+.stats{display:grid;grid-auto-flow:column;grid-auto-columns:auto;justify-content:space-between;gap:60px;align-items:end}
+.stats .num{font-size:330px}.stats .num small{font:900 64px P;margin-left:12px;letter-spacing:-.04em}
+.stats p{font-size:40px;font-weight:700;border-top:6px solid currentColor;padding-top:22px;margin-top:20px}
+/* 대본 */
+.script{padding:8px 52px;height:100%;overflow:hidden}
+.script div{display:grid;grid-template-columns:170px 1fr;font-size:39px;line-height:1.3;padding:19px 0;border-bottom:2px solid #11181d1f;align-items:baseline}
+.script div:last-child{border:0}.script .num{font-size:46px;color:#c23c08}
+.script mark{background:#ffd9c9;color:inherit;padding:2px 10px;margin-left:-10px;border-radius:6px}
+/* 자막·소리 비교 */
+.swap{display:grid;grid-template-columns:1fr 1fr;gap:40px;height:100%}
+.swap .card{padding:46px 54px;display:flex;flex-direction:column;justify-content:space-between}
+.swap .card p{font-size:40px;font-weight:700}.swap .card b{font-weight:900;font-size:150px;letter-spacing:-.05em;line-height:1.1}
+.swap .card:last-child{background:var(--ink);color:#fff}.swap em{font-style:normal;color:var(--key)}
+/* 파형 */
+.bigwave{position:absolute;left:-120px;top:0}
+/* 30장 */
+.frames{display:grid;grid-template-columns:repeat(10,1fr);gap:16px}
+.frames svg{display:block;width:100%;background:var(--card);border-radius:6px}
+/* 고치기 */
+.edit{display:grid;grid-template-columns:1fr 470px;gap:80px;height:100%}
+.say{padding:34px 46px;font-size:50px;font-weight:700;line-height:1.35;width:fit-content;max-width:100%}
+.say+.say{margin-top:40px;background:var(--ink);color:#fff}
+.say small{display:block;font-size:32px;font-weight:700;margin-bottom:8px;opacity:.75}
+.edit .count{align-self:end;text-align:right}.edit .count .num{font-size:400px}.edit .count p{font-size:40px;font-weight:700}
+/* 확인 */
+.check div{display:grid;grid-template-columns:92px 1fr;gap:34px;align-items:center;padding:28px 0;border-top:3px solid var(--line);font-size:54px;font-weight:700}
+.check svg{width:84px;height:84px}
+/* 마무리 */
+.prompt{margin-top:64px;padding:44px 54px;font-size:60px;font-weight:900;letter-spacing:-.04em;width:fit-content;max-width:1500px}
+.prompt i{display:inline-block;width:6px;height:60px;background:var(--key);vertical-align:-8px;margin-left:8px}
+/* 실제 화면 캡처 */
+.imgscene{padding-top:72px}
+.shot{position:absolute;left:120px;top:206px;width:1150px;height:647px;overflow:hidden;outline:2px solid #11181d26;border-radius:14px;background:var(--card)}
+.shot .cam{position:absolute;inset:0;transform-origin:0 0}.shot .pic{position:absolute}.shot img{display:block;width:100%;height:100%}
+.shot .mark{position:absolute;border:6px solid var(--key);border-radius:8px}
+.labels{position:absolute;left:1326px;right:96px;top:380px}
+.labels p{font-size:44px;font-weight:700;line-height:1.36;border-top:6px solid var(--key);padding:20px 0 38px}
+#scenes{position:absolute;inset:0;isolation:isolate}
+#host{position:absolute;right:96px;top:64px;width:236px;height:236px}
+#sub{position:absolute;left:0;right:0;bottom:112px;text-align:center;padding:0 160px}
+#sub span{display:inline-block;background:#11181df2;color:#fff;font-size:44px;font-weight:700;line-height:1.35;padding:14px 32px;border-radius:12px;text-wrap:balance}
+#wave{position:absolute;left:0;bottom:0;background:var(--ink)}
